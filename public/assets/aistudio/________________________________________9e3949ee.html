@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>লাগবে – ভাড়া, ভ্যান ও টিউশনের বিজ্ঞাপন</title>
+<meta name="claude:search" content="Bangla classifieds website prototype where people post or find house rent, van and pickup for moving goods, and tuition. Two roles: one who gives or posts an ad, one who looks for and takes it. Green and marigold look, mobile friendly, similar to a local ad board.">
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f6f7f2;--card:#fff;--ink:#1b2430;--mute:#5f6b76;--line:#dfe3da;--g:#0f5c4d;--g2:#e3f1ec;--y:#f2b134;--yink:#3d2a00;--r:#c0392b;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#111815;--card:#1a2420;--ink:#e8efe9;--mute:#98a8a0;--line:#2c3a34;--g:#4fc3a1;--g2:#1d3a31;--y:#f2b134;--yink:#2a1d00;--r:#ff7b6b;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#111815;--card:#1a2420;--ink:#e8efe9;--mute:#98a8a0;--line:#2c3a34;--g:#4fc3a1;--g2:#1d3a31;--y:#f2b134;--yink:#2a1d00;--r:#ff7b6b;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.6 "Hind Siliguri",system-ui,sans-serif}
+.wrap{max-width:880px;margin:0 auto;padding:0 16px}
+header{padding:18px 0 8px}
+.logo{font-size:28px;font-weight:700;color:var(--g);letter-spacing:-.5px}
+.logo small{display:block;font-size:14px;font-weight:400;color:var(--mute);letter-spacing:0}
+.roles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+.role{border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:14px;padding:12px;text-align:left;font:inherit;cursor:pointer}
+.role b{display:block;font-size:18px}
+.role span{font-size:14px;color:var(--mute)}
+.role[aria-pressed="true"]{border-color:var(--g);background:var(--g2)}
+.role:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.search{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+input,select,textarea{width:100%;font:inherit;padding:11px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+.search input{grid-column:1/-1}
+.cats{display:flex;gap:8px;overflow-x:auto;padding:12px 0;margin:0 -16px;padding-left:16px;padding-right:16px}
+.chip{flex:none;border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 14px;font:inherit;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--g);border-color:var(--g);color:#fff}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .chip[aria-pressed="true"]{color:#06231b}}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:4px 0 10px}
+.bar h2{font-size:18px;margin:0}
+.cta{background:var(--y);color:var(--yink);border:0;border-radius:12px;padding:10px 16px;font:600 16px "Hind Siliguri",sans-serif;cursor:pointer;white-space:nowrap}
+.list{display:grid;gap:12px;padding-bottom:90px}
+.ad{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;border-left:6px solid var(--g)}
+.ad.req{border-left-color:var(--y)}
+.top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.ad h3{margin:0;font-size:17px;line-height:1.4}
+.price{font-weight:700;color:var(--g);white-space:nowrap}
+.meta{color:var(--mute);font-size:14px;margin:4px 0}
+.tag{display:inline-block;font-size:13px;padding:1px 9px;border-radius:999px;background:var(--g2);color:var(--g);margin-right:6px}
+.tag.v{background:var(--y);color:var(--yink)}
+.ad p{margin:6px 0 10px}
+.btn{border:1.5px solid var(--g);background:transparent;color:var(--g);border-radius:10px;padding:7px 14px;font:600 15px "Hind Siliguri",sans-serif;cursor:pointer}
+.btn.solid{background:var(--g);color:#fff}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .btn.solid{color:#06231b}}
+.empty{text-align:center;color:var(--mute);padding:30px 10px;border:1.5px dashed var(--line);border-radius:14px}
+dialog{border:0;border-radius:16px;padding:18px;width:min(520px,94vw);background:var(--card);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+dialog h2{margin:0 0 10px}
+label{display:block;font-weight:600;margin:10px 0 4px;font-size:15px}
+.seg{display:flex;gap:8px}
+.seg .chip{flex:1;text-align:center}
+.row{display:flex;gap:10px;margin-top:16px;justify-content:flex-end}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:12px;display:none;z-index:9}
+.fab{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.badge{background:var(--g);color:#fff}.thumb{width:100%;max-height:200px;object-fit:cover;border-radius:10px;margin:8px 0}.acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.btn.danger{border-color:var(--r);color:var(--r)}.who{font-size:13px;color:var(--mute);margin-top:6px}.adm{border:2px dashed var(--y);border-radius:14px;padding:12px;margin:10px 0}.st{font-size:14px}select.sm{width:auto;padding:5px 8px}.safe{font-size:13px;color:var(--mute);margin-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="logo">লাগবে<small>বাসা ভাড়া, ভ্যান-পিকআপ, টিউশন – সবকিছুর বিজ্ঞাপন এক জায়গায়</small></div>
+  <div class="who" id="who">লোড হচ্ছে…</div>
+</header>
+<div class="roles" role="group" aria-label="আপনি কী করতে চান">
+  <button class="role" id="rSeek" aria-pressed="true"><b>আমি খুঁজছি</b><span>ভাড়া নেব, ভ্যান লাগবে, টিউটর চাই</span></button>
+  <button class="role" id="rGive" aria-pressed="false"><b>আমি দিতে চাই</b><span>ভাড়া দেব, গাড়ি আছে, পড়াতে চাই</span></button>
+</div>
+<div class="search">
+  <input id="q" type="search" placeholder="খুঁজুন: যেমন ২ রুম, পিকআপ, ক্লাস ৮" aria-label="খুঁজুন">
+  <select id="div" aria-label="বিভাগ"></select>
+  <select id="dist" aria-label="জেলা"></select>
+  <input id="areaQ" placeholder="এলাকা (থানা/মহল্লা)" aria-label="এলাকা">
+  <select id="sort" aria-label="সাজান"><option value="new">নতুন আগে</option><option value="low">কম দাম আগে</option><option value="rate">রেটিং বেশি আগে</option></select>
+</div>
+<div class="cats" id="cats" role="group" aria-label="ক্যাটেগরি"></div>
+<div class="bar"><h2 id="title"></h2><div class="acts"><button class="btn" id="mine">আমার বিজ্ঞাপন</button><button class="btn" id="admBtn" hidden>অ্যাডমিন</button><button class="cta" id="postTop">+ বিজ্ঞাপন দিন</button></div></div>
+<div id="adm" class="adm" hidden></div>
+<div class="list" id="list" aria-live="polite"></div>
+<p class="safe">নিরাপত্তা: অগ্রিম টাকা দেওয়ার আগে নিজে দেখে নিন, সম্ভব হলে সামনাসামনি লেনদেন করুন। সন্দেহজনক বিজ্ঞাপন রিপোর্ট করুন।</p>
+</div>
+
+<dialog id="dlg">
+  <h2>নতুন বিজ্ঞাপন</h2>
+  <label>বিজ্ঞাপনের ধরন</label>
+  <div class="seg" id="kindSeg">
+    <button type="button" class="chip" data-k="offer" aria-pressed="true">দিচ্ছি (অফার)</button>
+    <button type="button" class="chip" data-k="req" aria-pressed="false">খুঁজছি (রিকোয়েস্ট)</button>
+  </div>
+  <label for="fCat">ক্যাটেগরি</label><select id="fCat"></select>
+  <label for="fTitle">শিরোনাম</label><input id="fTitle" placeholder="যেমন: ২ রুমের ফ্ল্যাট ভাড়া">
+  <label for="fDiv">বিভাগ</label><select id="fDiv"></select>
+  <label for="fDist">জেলা</label><select id="fDist"></select>
+  <label for="fArea">এলাকা (থানা/মহল্লা)</label><input id="fArea" placeholder="যেমন: মিরপুর ১০">
+  <label for="fPrice">দাম বা ভাড়া (টাকা)</label><input id="fPrice" type="number" inputmode="numeric">
+  <label for="fDesc">বিস্তারিত</label><textarea id="fDesc" rows="3" placeholder="কী কী সুবিধা, কখন যোগাযোগ করবেন"></textarea>
+  <label for="fPhone">ফোন নম্বর</label><input id="fPhone" type="tel" inputmode="tel" placeholder="01XXXXXXXXX">
+  <div id="imgBox"><label for="fImg">ছবি (ঐচ্ছিক)</label><input id="fImg" type="file" accept="image/*"></div>
+  <div id="err" class="meta" style="color:var(--r)"></div>
+  <div class="row"><button class="btn" id="cancel" type="button">বাতিল</button><button class="btn solid" id="save" type="button">প্রকাশ করুন (৩০ দিন)</button></div>
+</dialog>
+<div id="toast" role="status"></div>
+
+<script>
+var CATS=[{id:"rent",name:"বাসা ভাড়া",unit:"/মাস"},{id:"move",name:"মালামাল সরানো",unit:"/ট্রিপ"},{id:"tuition",name:"টিউশন",unit:"/মাস"},{id:"shop",name:"দোকান ও অফিস",unit:"/মাস"},{id:"other",name:"অন্যান্য",unit:""}];
+var GEO={"ঢাকা":["ঢাকা","গাজীপুর","নারায়ণগঞ্জ","নরসিংদী","মানিকগঞ্জ","মুন্সীগঞ্জ","টাঙ্গাইল","কিশোরগঞ্জ","ফরিদপুর","গোপালগঞ্জ","মাদারীপুর","রাজবাড়ী","শরীয়তপুর"],
+"চট্টগ্রাম":["চট্টগ্রাম","কক্সবাজার","কুমিল্লা","ফেনী","নোয়াখালী","লক্ষ্মীপুর","চাঁদপুর","ব্রাহ্মণবাড়িয়া","খাগড়াছড়ি","রাঙ্গামাটি","বান্দরবান"],
+"রাজশাহী":["রাজশাহী","বগুড়া","নওগাঁ","নাটোর","চাঁপাইনবাবগঞ্জ","জয়পুরহাট","পাবনা","সিরাজগঞ্জ"],
+"খুলনা":["খুলনা","বাগেরহাট","সাতক্ষীরা","যশোর","নড়াইল","মাগুরা","ঝিনাইদহ","কুষ্টিয়া","চুয়াডাঙ্গা","মেহেরপুর"],
+"বরিশাল":["বরিশাল","ভোলা","পটুয়াখালী","পিরোজপুর","বরগুনা","ঝালকাঠি"],
+"সিলেট":["সিলেট","মৌলভীবাজার","হবিগঞ্জ","সুনামগঞ্জ"],
+"রংপুর":["রংপুর","দিনাজপুর","গাইবান্ধা","কুড়িগ্রাম","লালমনিরহাট","নীলফামারী","পঞ্চগড়","ঠাকুরগাঁও"],
+"ময়মনসিংহ":["ময়মনসিংহ","জামালপুর","শেরপুর","নেত্রকোণা"]};
+var DAY=86400000,NOW=Date.now();
+function demo(i,k,c,t,dv,d,a,p,ds,v){return{id:"d"+i,kind:k,cat:c,title:t,division:dv,district:d,area:a,price:p,desc:ds,phone:"0170000000"+i,created:NOW-i*3600000,expires:NOW+25*DAY,verified:!!v,owner:"demo"}}
+var DEMO=[demo(1,"offer","rent","২ রুমের ফ্ল্যাট ভাড়া, ১ম তলা","ঢাকা","ঢাকা","মিরপুর ১০",12000,"গ্যাস ও পানির লাইন আছে। ছোট পরিবার অগ্রাধিকার।",1),
+demo(2,"offer","move","পিকআপ ভ্যান, বাসা বদলের জন্য","ঢাকা","ঢাকা","উত্তরা",2500,"২ জন হেল্পার সহ। আগের দিন বুকিং দিন।",1),
+demo(3,"offer","tuition","ক্লাস ৬–১০ গণিত ও বিজ্ঞান পড়াই","রাজশাহী","রাজশাহী","সাহেব বাজার",2000,"সপ্তাহে ৩ দিন, বাসায় গিয়ে।",0),
+demo(4,"req","tuition","ক্লাস ৮ এর ছেলের জন্য ইংরেজি টিউটর চাই","ঢাকা","ঢাকা","মিরপুর",2500,"সপ্তাহে ৩ দিন, সন্ধ্যায়।",0),
+demo(5,"req","move","রবিবার সকালে একটা পিকআপ লাগবে","ঢাকা","গাজীপুর","টঙ্গী",3000,"ফ্রিজ ও খাট নেওয়া হবে।",0)];
+var ads=[],reports=[],ratings=[],db=null,user=null,assets=null,uid="guest",isAdmin=false,live=false;
+var role="seek",cat="",kind="offer",view="feed";
+var $=function(i){return document.getElementById(i)};
+function bn(n){return String(n).replace(/\d/g,function(d){return "০১২৩৪৫৬৭৮৯"[d]})}
+function esc(s){var d=document.createElement("div");d.textContent=s==null?"":s;return d.innerHTML}
+function cname(id){for(var i=0;i<CATS.length;i++)if(CATS[i].id===id)return CATS[i];return CATS[4]}
+function toast(m){var t=$("toast");t.textContent=m;t.style.display="block";setTimeout(function(){t.style.display="none"},2800)}
+function fillDiv(sel,first){sel.innerHTML="";sel.add(new Option(first,""));Object.keys(GEO).forEach(function(d){sel.add(new Option(d,d))})}
+function fillDist(sel,dv,first){sel.innerHTML="";if(first!=null)sel.add(new Option(first,""));(GEO[dv]||[]).forEach(function(d){sel.add(new Option(d,d))})}
+
+/* data layer: shared db when available, otherwise local demo */
+function saveAd(a){if(live)return db.doc("ads/"+a.id).set(a);ads.unshift(a);render();return Promise.resolve()}
+function patchAd(id,p){if(live)return db.doc("ads/"+id).update(p);ads.forEach(function(a){if(a.id===id)Object.assign(a,p)});render();return Promise.resolve()}
+function delAd(id){if(live)return db.doc("ads/"+id).delete();ads=ads.filter(function(a){return a.id!==id});render();return Promise.resolve()}
+function putReport(id){var r={ad:id,uid:uid,t:Date.now()};if(live)return db.doc("reports/"+id+"__"+uid).set(r);reports.push(r);render();return Promise.resolve()}
+function putRating(id,s){var r={ad:id,uid:uid,stars:s};if(live)return db.doc("ratings/"+id+"__"+uid).set(r);ratings=ratings.filter(function(x){return !(x.ad===id&&x.uid===uid)});ratings.push(r);render();return Promise.resolve()}
+function guard(p){p.catch(function(e){toast("সম্ভব হয়নি: "+(e&&e.message?e.message:"আবার চেষ্টা করুন"))});return p}
+
+function rep(id){return reports.filter(function(r){return r.ad===id}).length}
+function rate(id){var l=ratings.filter(function(r){return r.ad===id});if(!l.length)return null;return{avg:l.reduce(function(s,r){return s+r.stars},0)/l.length,n:l.length}}
+function visible(a,mode){
+  var mine=a.owner===uid;
+  if(a.expires<Date.now()&&!mine&&!isAdmin)return false;
+  if(rep(a.id)>=3&&!mine&&!isAdmin)return false;
+  return true;
+}
+function buildStatic(){
+  var c=$("cats");c.innerHTML="";
+  [{id:"",name:"সব"}].concat(CATS).forEach(function(x){var b=document.createElement("button");b.className="chip";b.textContent=x.name;b.setAttribute("aria-pressed",String(cat===x.id));b.onclick=function(){cat=x.id;buildStatic();render()};c.appendChild(b)});
+}
+function render(){
+  var want=role==="seek"?"offer":"req";
+  $("title").textContent=view==="mine"?"আমার বিজ্ঞাপন":(role==="seek"?"যারা দিচ্ছেন":"যারা খুঁজছেন");
+  var q=$("q").value.trim().toLowerCase(),dv=$("div").value,ds=$("dist").value,aq=$("areaQ").value.trim().toLowerCase(),sort=$("sort").value;
+  var r=ads.filter(function(a){
+    if(view==="mine")return a.owner===uid;
+    return a.kind===want&&visible(a)&&(!cat||a.cat===cat)&&(!dv||a.division===dv)&&(!ds||a.district===ds)&&(!aq||(a.area||"").toLowerCase().indexOf(aq)>-1)&&(!q||(a.title+a.desc+a.area).toLowerCase().indexOf(q)>-1)});
+  r.sort(function(a,b){if(sort==="low")return a.price-b.price;if(sort==="rate"){var x=rate(a.id),y=rate(b.id);return (y?y.avg:0)-(x?x.avg:0)}return b.created-a.created});
+  var l=$("list");l.innerHTML="";
+  if(!r.length){l.innerHTML='<div class="empty">কিছু পাওয়া যায়নি। অন্য ক্যাটেগরি বা এলাকা বেছে দেখুন, অথবা নিজেই একটি বিজ্ঞাপন দিন।</div>'}
+  r.forEach(function(a){l.appendChild(card(a))});
+  renderAdmin();
+}
+function card(a){
+  var c=cname(a.cat),d=document.createElement("article"),left=Math.ceil((a.expires-Date.now())/DAY),rt=rate(a.id),mine=a.owner===uid,rc=rep(a.id);
+  d.className="ad"+(a.kind==="req"?" req":"");
+  var img=(a.img&&a.img.indexOf("/_blob/")===0)?'<img class="thumb" alt="" src="'+esc(a.img)+'">':"";
+  d.innerHTML='<div class="top"><h3>'+esc(a.title)+'</h3><div class="price">৳'+bn(a.price)+esc(c.unit)+'</div></div>'+img+
+  '<div class="meta"><span class="tag">'+esc(c.name)+'</span><span class="tag v">'+(a.kind==="req"?"খুঁজছেন":"দিচ্ছেন")+'</span>'+(a.verified?'<span class="tag badge">✔ ভেরিফাইড</span>':'')+
+  esc((a.area?a.area+", ":"")+a.district)+'</div>'+
+  '<div class="meta">'+(rt?'★ '+bn(rt.avg.toFixed(1))+' ('+bn(rt.n)+' জন)':'রেটিং নেই')+' · '+(left>0?bn(left)+' দিন বাকি':'মেয়াদ শেষ')+(rc?' · '+bn(rc)+' রিপোর্ট':'')+'</div>'+
+  '<p>'+esc(a.desc)+'</p><div class="acts"></div>';
+  var acts=d.querySelector(".acts");
+  function btn(t,cls,fn){var b=document.createElement("button");b.className="btn "+(cls||"");b.textContent=t;b.onclick=function(){fn(b)};acts.appendChild(b);return b}
+  btn(role==="seek"?"ফোন নম্বর দেখুন":"যোগাযোগ করুন","solid",function(b){var x=document.createElement("a");x.className="btn solid";x.style.textDecoration="none";x.href="tel:"+a.phone.replace(/\D/g,"");x.textContent=bn(a.phone)+" – কল করুন";b.replaceWith(x)});
+  if(!mine){
+    var s=document.createElement("select");s.className="sm";s.setAttribute("aria-label","রেটিং দিন");s.add(new Option("রেটিং দিন",""));[5,4,3,2,1].forEach(function(n){s.add(new Option("★".repeat(n),n))});
+    s.onchange=function(){if(!user&&live){toast("রেটিং দিতে লগইন লাগবে");return}guard(putRating(a.id,+s.value)).then(function(){toast("রেটিং দেওয়া হয়েছে")})};
+    acts.appendChild(s);
+    btn("রিপোর্ট","danger",function(b){if(live&&!user){toast("রিপোর্ট করতে লগইন লাগবে");return}guard(putReport(a.id)).then(function(){toast("রিপোর্ট জমা হয়েছে")});b.disabled=true});
+  }
+  if(mine){
+    btn("৩০ দিন নবায়ন","",function(){guard(patchAd(a.id,{expires:Date.now()+30*DAY})).then(function(){toast("নবায়ন হয়েছে")})});
+    btn("মুছুন","danger",function(){guard(delAd(a.id)).then(function(){toast("মোছা হয়েছে")})});
+  }
+  return d;
+}
+function renderAdmin(){
+  var box=$("adm");if(!isAdmin||view!=="admin"){box.hidden=true;return}
+  box.hidden=false;
+  var rows=ads.slice().sort(function(a,b){return rep(b.id)-rep(a.id)});
+  box.innerHTML="<b>অ্যাডমিন প্যানেল</b><p class='meta'>রিপোর্ট বেশি থাকা বিজ্ঞাপন আগে দেখানো হয়। ৩টি রিপোর্টে বিজ্ঞাপন সবার কাছ থেকে লুকিয়ে যায়।</p>";
+  if(!rows.length)box.innerHTML+="<div class='empty'>কোনো বিজ্ঞাপন নেই।</div>";
+  rows.forEach(function(a){
+    var d=document.createElement("div");d.style.cssText="border-top:1px solid var(--line);padding:8px 0";
+    d.innerHTML='<div>'+esc(a.title)+' <span class="meta">('+bn(rep(a.id))+' রিপোর্ট'+(a.verified?', ভেরিফাইড':'')+')</span></div><div class="acts"></div>';
+    var acts=d.querySelector(".acts");
+    var v=document.createElement("button");v.className="btn";v.textContent=a.verified?"ভেরিফাই বাতিল":"ভেরিফাই করুন";v.onclick=function(){guard(patchAd(a.id,{verified:!a.verified}))};
+    var x=document.createElement("button");x.className="btn danger";x.textContent="মুছুন";x.onclick=function(){guard(delAd(a.id))};
+    acts.appendChild(v);acts.appendChild(x);box.appendChild(d);
+  });
+}
+function setRole(r){role=r;view="feed";$("rSeek").setAttribute("aria-pressed",String(r==="seek"));$("rGive").setAttribute("aria-pressed",String(r==="give"));$("postTop").textContent=r==="seek"?"+ রিকোয়েস্ট দিন":"+ বিজ্ঞাপন দিন";render()}
+function setKind(k){kind=k;document.querySelectorAll("#kindSeg .chip").forEach(function(b){b.setAttribute("aria-pressed",String(b.dataset.k===k))})}
+$("rSeek").onclick=function(){setRole("seek")};$("rGive").onclick=function(){setRole("give")};
+$("mine").onclick=function(){view=view==="mine"?"feed":"mine";render()};
+$("admBtn").onclick=function(){view=view==="admin"?"feed":"admin";render()};
+$("postTop").onclick=function(){
+  if(live&&!user){toast("বিজ্ঞাপন দিতে লগইন লাগবে");return}
+  setKind(role==="seek"?"req":"offer");$("err").textContent="";$("dlg").showModal()};
+$("cancel").onclick=function(){$("dlg").close()};
+document.querySelectorAll("#kindSeg .chip").forEach(function(b){b.onclick=function(){setKind(b.dataset.k)}});
+$("q").oninput=render;$("areaQ").oninput=render;$("sort").onchange=render;$("dist").onchange=render;
+$("div").onchange=function(){fillDist($("dist"),$("div").value,"সব জেলা");render()};
+$("fDiv").onchange=function(){fillDist($("fDist"),$("fDiv").value)};
+$("save").onclick=async function(){
+  var t=$("fTitle").value.trim(),p=parseInt($("fPrice").value,10),ph=$("fPhone").value.replace(/\D/g,""),dv=$("fDiv").value,ds=$("fDist").value;
+  if(!t||isNaN(p)||!/^01\d{9}$/.test(ph)||!dv||!ds){$("err").textContent="শিরোনাম, বিভাগ, জেলা, দাম এবং ১১ সংখ্যার ফোন নম্বর (01 দিয়ে শুরু) দিন।";return}
+  var img="",f=$("fImg").files[0];
+  if(f&&assets){try{var u=await assets.upload(f);img=u.url}catch(e){toast("ছবি আপলোড হয়নি, ছবি ছাড়াই প্রকাশ হচ্ছে")}}
+  var now=Date.now(),a={id:"a"+now.toString(36)+Math.random().toString(36).slice(2,6),kind:kind,cat:$("fCat").value,title:t,division:dv,district:ds,area:$("fArea").value.trim(),price:p,desc:$("fDesc").value.trim(),phone:ph,img:img,owner:uid,created:now,expires:now+30*DAY,verified:false};
+  guard(saveAd(a)).then(function(){
+    ["fTitle","fArea","fPrice","fDesc","fPhone","fImg"].forEach(function(i){$(i).value=""});
+    $("dlg").close();setRole(kind==="offer"?"seek":"give");toast("বিজ্ঞাপন প্রকাশ হয়েছে")});
+};
+/* init */
+buildStatic();fillDiv($("div"),"সব বিভাগ");fillDist($("dist"),"","সব জেলা");fillDiv($("fDiv"),"বিভাগ বেছে নিন");fillDist($("fDist"),"");
+CATS.forEach(function(x){$("fCat").add(new Option(x.name,x.id))});
+$("imgBox").hidden=true;
+ads=DEMO.slice();setRole("seek");
+$("who").textContent="ডেমো মোড: লগইন ছাড়া, ডেটা সেভ হচ্ছে না";
+(async function(){
+  try{
+    user=await claude.use("user");db=await claude.use("db");assets=await claude.use("assets");
+    if(user){try{uid=await user.id()}catch(e){}isAdmin=!!(await user.canEdit())}
+    if(!db)return;
+    live=true;ads=[];
+    var timer=setTimeout(function(){if(!ads.length){$("who").textContent="ডেটা আসতে দেরি হচ্ছে…"}},10000);
+    function sub(name,set){db.collection(name).onSnapshot(function(s){clearTimeout(timer);set(s.docs.map(function(d){var x=d.data();x.id=d.id;return x}));render()},function(){})}
+    sub("ads",function(l){ads=l});sub("reports",function(l){reports=l});sub("ratings",function(l){ratings=l});
+    $("who").textContent=user?"লগইন করা আছেন"+(isAdmin?" (অ্যাডমিন)":""):"শুধু দেখতে পারবেন, পোস্ট করতে লগইন লাগবে";
+    $("admBtn").hidden=!isAdmin;$("imgBox").hidden=!assets;
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

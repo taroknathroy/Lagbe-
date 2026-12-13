@@ -1,0 +1,6 @@
+{
+  "name": "লাগবে – ভাড়া, ভ্যান ও টিউশন বোর্ড",
+  "description": "বাসা ভাড়া, মালামাল সরানোর ভ্যান-পিকআপ, টিউশন এবং দোকান বা অফিস ভাড়ার নির্ভরযোগ্য স্থানীয় বিজ্ঞাপন বোর্ড।",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
