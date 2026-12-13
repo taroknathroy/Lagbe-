@@ -97,6 +97,12 @@ export function getCategoryMeta(id: CategoryId): CategoryMeta {
   return CATEGORIES.find((c) => c.id === id) ?? CATEGORIES[4];
 }
 
+export function assetUrl(relativePath: string): string {
+  const base = import.meta.env.BASE_URL || '/';
+  const cleanBase = base.endsWith('/') ? base : `${base}/`;
+  return `${cleanBase}${relativePath.replace(/^\/+/, '')}`;
+}
+
 export function createSeedListings(now = Date.now()): Listing[] {
   return [
     {
@@ -110,7 +116,7 @@ export function createSeedListings(now = Date.now()): Listing[] {
       price: 13500,
       desc: 'লাইনের গ্যাস, নিরবচ্ছিন্ন পানি ও আলাদা প্রিপেইড মিটার আছে। ছোট পরিবার বা চাকরিজীবী দম্পতির জন্য উপযোগী।',
       phone: '01711000001',
-      img: '/src/assets/images/dhaka_flat_interior_1797182696433.jpg',
+      img: assetUrl('src/assets/images/dhaka_flat_interior_1797182696433.jpg'),
       owner: 'demo-owner-1',
       created: now - 2 * 3_600_000,
       expires: now + 26 * DAY_MS,
@@ -127,7 +133,7 @@ export function createSeedListings(now = Date.now()): Listing[] {
       price: 2500,
       desc: 'ফ্রিজ, আলমারি ও খাট নিরাপদে বাঁধাই করে পরিবহন করা হয়। ঢাকার ভেতরে ও গাজীপুর-নারায়ণগঞ্জে সার্ভিস চালু।',
       phone: '01812000002',
-      img: '/src/assets/images/bangladesh_pickup_van_1797182697929.jpg',
+      img: assetUrl('src/assets/images/bangladesh_pickup_van_1797182697929.jpg'),
       owner: 'demo-owner-2',
       created: now - 5 * 3_600_000,
       expires: now + 24 * DAY_MS,
@@ -144,7 +150,7 @@ export function createSeedListings(now = Date.now()): Listing[] {
       price: 3000,
       desc: 'রাজশাহী বিশ্ববিদ্যালয়ের গণিত বিভাগের শিক্ষার্থী। সপ্তাহে ৩ দিন বাসায় গিয়ে যত্নসহকারে পড়ানো হয়।',
       phone: '01913000003',
-      img: '/src/assets/images/tuition_study_desk_1797182698834.jpg',
+      img: assetUrl('src/assets/images/tuition_study_desk_1797182698834.jpg'),
       owner: 'demo-owner-3',
       created: now - 9 * 3_600_000,
       expires: now + 28 * DAY_MS,
@@ -161,7 +167,7 @@ export function createSeedListings(now = Date.now()): Listing[] {
       price: 22000,
       desc: 'গ্লাস পার্টিশন, এসি লাইন এবং নিজস্ব ওয়াশরুমসহ সম্পূর্ণ প্রস্তুত। আইটি ফার্ম, ট্রাভেল এজেন্সি বা বুটিকের জন্য আদর্শ।',
       phone: '01614000004',
-      img: '/src/assets/images/dhaka_office_space_1797182699124.jpg',
+      img: assetUrl('src/assets/images/dhaka_office_space_1797182699124.jpg'),
       owner: 'demo-owner-4',
       created: now - 14 * 3_600_000,
       expires: now + 21 * DAY_MS,
@@ -194,7 +200,7 @@ export function createSeedListings(now = Date.now()): Listing[] {
       price: 4000,
       desc: 'বাংলা মাধ্যমের শিক্ষার্থী। সপ্তাহে ৪ দিন সন্ধ্যা ৬টার পর পড়াতে হবে। ইংরেজি ও বিজ্ঞানে দক্ষ অভিজ্ঞ শিক্ষক অগ্রাধিকার।',
       phone: '01716000006',
-      img: '/src/assets/images/tuition_study_desk_1797182698834.jpg',
+      img: assetUrl('src/assets/images/tuition_study_desk_1797182698834.jpg'),
       owner: 'demo-owner-6',
       created: now - 3 * 3_600_000,
       expires: now + 27 * DAY_MS,
@@ -211,7 +217,7 @@ export function createSeedListings(now = Date.now()): Listing[] {
       price: 3200,
       desc: '১টি ফ্রিজ, ১টি খাট, পড়ার টেবিল ও ৬টি কার্টন নেওয়া হবে। অন্তত ১ জন হেল্পার থাকতে হবে।',
       phone: '01817000007',
-      img: '/src/assets/images/bangladesh_pickup_van_1797182697929.jpg',
+      img: assetUrl('src/assets/images/bangladesh_pickup_van_1797182697929.jpg'),
       owner: 'demo-owner-7',
       created: now - 7 * 3_600_000,
       expires: now + 15 * DAY_MS,

@@ -30,6 +30,7 @@ import {
   BANGLADESH_GEO,
   CATEGORIES,
   DAY_MS,
+  assetUrl,
   createSeedListings,
   toBnDigits,
 } from './data/bangladeshGeo';
@@ -61,7 +62,7 @@ function createDefaultBanners(): Record<BannerSlotId, BannerAd | null> {
       subtitle: 'প্রশিক্ষিত কর্মী ও কভার্ড ভ্যানসহ নিরাপদ শিফটিং — বুকিংয়ের আগে যাচাই করে নিন।',
       ctaLabel: 'কল করুন',
       contactOrUrl: '01700000099',
-      img: '/src/assets/images/bangladesh_pickup_van_1797182697929.jpg',
+      img: assetUrl('src/assets/images/bangladesh_pickup_van_1797182697929.jpg'),
       days: 30,
       created: Date.now(),
       active: true,
@@ -83,25 +84,25 @@ const CATEGORY_SHOWCASE: Array<{
     id: 'rent',
     title: 'বাসা ভাড়া',
     subtitle: 'ফ্ল্যাট, সাবলেট ও মেস',
-    image: '/src/assets/images/dhaka_flat_interior_1797182696433.jpg',
+    image: assetUrl('src/assets/images/dhaka_flat_interior_1797182696433.jpg'),
   },
   {
     id: 'move',
     title: 'মালামাল সরানো',
     subtitle: 'পিকআপ, ভ্যান ও হেল্পার',
-    image: '/src/assets/images/bangladesh_pickup_van_1797182697929.jpg',
+    image: assetUrl('src/assets/images/bangladesh_pickup_van_1797182697929.jpg'),
   },
   {
     id: 'tuition',
     title: 'টিউশন',
     subtitle: 'অভিজ্ঞ হোম টিউটর',
-    image: '/src/assets/images/tuition_study_desk_1797182698834.jpg',
+    image: assetUrl('src/assets/images/tuition_study_desk_1797182698834.jpg'),
   },
   {
     id: 'shop',
     title: 'দোকান ও অফিস',
     subtitle: 'বাণিজ্যিক স্পেস ভাড়া',
-    image: '/src/assets/images/dhaka_office_space_1797182699124.jpg',
+    image: assetUrl('src/assets/images/dhaka_office_space_1797182699124.jpg'),
   },
 ];
 
