@@ -4,7 +4,7 @@ export type AdKind = 'offer' | 'req';
 
 export type RoleMode = 'seek' | 'give';
 
-export type ViewMode = 'feed' | 'mine' | 'admin' | 'saved' | 'form';
+export type ViewMode = 'feed' | 'mine' | 'admin' | 'saved' | 'form' | 'about' | 'privacy' | 'contact';
 
 export type SortMode = 'new' | 'low' | 'rate';
 

@@ -6,6 +6,7 @@ import { BANGLADESH_GEO, CATEGORIES, DAY_MS } from '../data/bangladeshGeo';
 interface PostAdModalProps {
   open: boolean;
   initialKind: AdKind;
+  initialCat?: CategoryId;
   ownerId: string;
   onClose: () => void;
   onSubmit: (listing: Listing) => void;
@@ -40,9 +41,16 @@ function compressImageFile(file: File): Promise<string> {
   });
 }
 
-export function PostAdModal({ open, initialKind, ownerId, onClose, onSubmit }: PostAdModalProps) {
+export function PostAdModal({
+  open,
+  initialKind,
+  initialCat = 'rent',
+  ownerId,
+  onClose,
+  onSubmit,
+}: PostAdModalProps) {
   const [kind, setKind] = useState<AdKind>(initialKind);
-  const [cat, setCat] = useState<CategoryId>('rent');
+  const [cat, setCat] = useState<CategoryId>(initialCat);
   const [title, setTitle] = useState('');
   const [division, setDivision] = useState('');
   const [district, setDistrict] = useState('');
@@ -57,9 +65,10 @@ export function PostAdModal({ open, initialKind, ownerId, onClose, onSubmit }: P
   useEffect(() => {
     if (open) {
       setKind(initialKind);
+      setCat(initialCat);
       setError('');
     }
-  }, [open, initialKind]);
+  }, [open, initialKind, initialCat]);
 
   useEffect(() => {
     if (!open) return;

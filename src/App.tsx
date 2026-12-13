@@ -42,6 +42,7 @@ import { StandaloneWebForm } from './components/StandaloneWebForm';
 import { AdSpaceBanner } from './components/AdSpaceBanner';
 import { AdSpaceModal } from './components/AdSpaceModal';
 import { ShareModal, type GitHubShareConfig } from './components/ShareModal';
+import { AboutUsPage, ContactPage, PrivacyPolicyPage } from './components/InfoPages';
 
 const STORAGE_KEYS = {
   listings: 'lagbe_listings_v1',
@@ -165,7 +166,10 @@ export default function App() {
   const [view, setView] = useState<ViewMode>(() => {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
-      if (params.get('view') === 'form') return 'form';
+      const v = params.get('view');
+      if (v === 'form' || v === 'about' || v === 'privacy' || v === 'contact') {
+        return v;
+      }
     }
     return 'feed';
   });
@@ -177,7 +181,9 @@ export default function App() {
   const [sortMode, setSortMode] = useState<SortMode>('new');
 
   const [isPostOpen, setIsPostOpen] = useState(false);
+  const [postPreset, setPostPreset] = useState<{ kind: AdKind; cat: CategoryId } | null>(null);
   const [activeAdSlot, setActiveAdSlot] = useState<BannerSlotId | null>(null);
+  const [bgError, setBgError] = useState(false);
   const [detailListingId, setDetailListingId] = useState<string | null>(() => {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
@@ -253,8 +259,8 @@ export default function App() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const url = new URL(window.location.href);
-    if (view === 'form') {
-      url.searchParams.set('view', 'form');
+    if (view === 'form' || view === 'about' || view === 'privacy' || view === 'contact') {
+      url.searchParams.set('view', view);
     } else {
       url.searchParams.delete('view');
     }
@@ -525,6 +531,16 @@ export default function App() {
 
   const availableDistricts = selectedDiv ? BANGLADESH_GEO[selectedDiv] ?? [] : [];
 
+  const navigateToView = (nextView: ViewMode) => {
+    setView(nextView);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const isStandalonePage =
+    view === 'form' || view === 'about' || view === 'privacy' || view === 'contact';
+
   const feedTitle =
     view === 'mine'
       ? 'আমার দেওয়া বিজ্ঞাপন'
@@ -534,16 +550,36 @@ export default function App() {
           ? 'মডারেশন ও অ্যাডমিন'
           : view === 'form'
             ? 'বিজ্ঞাপন ওয়েব ফর্ম'
-            : role === 'seek'
-              ? 'যারা ভাড়া, ভ্যান বা টিউশন দিচ্ছেন'
-              : 'যারা ভাড়া, ভ্যান বা টিউটর খুঁজছেন';
+            : view === 'about'
+              ? 'আমাদের সম্পর্কে'
+              : view === 'privacy'
+                ? 'গোপনীয়তা নীতি'
+                : view === 'contact'
+                  ? 'যোগাযোগ'
+                  : role === 'seek'
+                    ? 'যারা ভাড়া, ভ্যান বা টিউশন দিচ্ছেন'
+                    : 'যারা ভাড়া, ভ্যান বা টিউটর খুঁজছেন';
 
   const myAdsCount = listings.filter((l) => l.owner === ownerId).length;
 
   return (
-    <div className="min-h-screen bg-[#F6F7F3] text-[#17211E] dark:bg-[#0F1613] dark:text-[#EAF1ED]">
+    <div className="relative min-h-screen bg-[#F6F7F3] text-[#17211E] dark:bg-[#0F1613] dark:text-[#EAF1ED]">
+      {/* Atmospheric Background Photograph with Measured Scrim */}
+      {!bgError && (
+        <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
+          <img
+            src={assetUrl('src/assets/images/dhaka_neighborhood_backdrop_1797186462820.jpg')}
+            alt=""
+            referrerPolicy="no-referrer"
+            onError={() => setBgError(true)}
+            className="h-full w-full object-cover object-center opacity-45 dark:opacity-30"
+          />
+          <div className="absolute inset-0 bg-gradient-to-b from-[#F6F7F3]/55 via-[#F6F7F3]/82 to-[#F6F7F3]/95 dark:from-[#0F1613]/60 dark:via-[#0F1613]/85 dark:to-[#0F1613]/96" />
+        </div>
+      )}
+
       {/* Top Bar: Strict 3-zone contract */}
-      <header className="sticky top-0 z-40 border-b border-[#DCE3DE] bg-[#F6F7F3]/95 backdrop-blur-md dark:border-[#24322C] dark:bg-[#0F1613]/95">
+      <header className="sticky top-0 z-40 border-b border-[#DCE3DE]/80 bg-[#F6F7F3]/85 backdrop-blur-md dark:border-[#24322C]/80 dark:bg-[#0F1613]/85">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-8 px-4 sm:px-6 lg:px-8">
           {/* Zone 1: Single-line brand wordmark */}
           <a
@@ -634,11 +670,11 @@ export default function App() {
         </div>
       </header>
 
-      <main id="top" className="mx-auto max-w-7xl px-4 pb-16 sm:px-6 lg:px-8">
-        {/* Hero & Role Switcher (shown on directory views; hidden on dedicated Web Form) */}
-        {view !== 'form' && (
+      <main id="top" className="relative z-10 mx-auto max-w-7xl px-4 pb-16 sm:px-6 lg:px-8">
+        {/* Hero & Role Switcher (shown on directory views; hidden on standalone pages) */}
+        {!isStandalonePage && (
         <section className="grid grid-cols-1 items-stretch gap-8 py-8 lg:grid-cols-12 lg:py-10">
-          <div className="flex flex-col justify-between lg:col-span-7">
+          <div className="flex flex-col justify-between rounded-2xl border border-[#DCE3DE]/70 bg-white/75 p-6 backdrop-blur-sm lg:col-span-7 dark:border-[#25342E]/70 dark:bg-[#141F1B]/75">
             <div>
               <p className="text-sm font-semibold text-[#0F5C4D] dark:text-[#5FD1AF]">
                 বাংলাদেশের স্থানীয় বিজ্ঞাপন বোর্ড
@@ -773,8 +809,8 @@ export default function App() {
           ))}
         </div>
 
-        {/* Search & Filter Workbench (hidden on standalone form view for clean focus) */}
-        {view !== 'form' && (
+        {/* Search & Filter Workbench (hidden on standalone pages for clean focus) */}
+        {!isStandalonePage && (
         <section
           id="board"
           aria-label="খোঁজা ও ফিল্টার"
@@ -955,23 +991,51 @@ export default function App() {
                 ? `মোট ${toBnDigits(listings.length)}টি বিজ্ঞাপন পর্যালোচনার জন্য আছে`
                 : view === 'form'
                   ? 'এই ফর্মটি পূরণ করে সরাসরি বিজ্ঞাপন জমা দিন বা আলাদা HTML কপি নিন'
-                  : `মোট ${toBnDigits(filteredListings.length)}টি বিজ্ঞাপন পাওয়া গেছে`}
+                  : view === 'about'
+                    ? 'লাগবে প্ল্যাটফর্মের লক্ষ্য, সুবিধা এবং কার্যপদ্ধতি'
+                    : view === 'privacy'
+                      ? 'ব্যবহারকারীর তথ্য সুরক্ষা ও বিজ্ঞাপন সংক্রান্ত নীতিমালা'
+                      : view === 'contact'
+                        ? 'যেকোনো প্রশ্ন, পরামর্শ বা বিজ্ঞাপন স্পেস বুকিংয়ের জন্য যোগাযোগ করুন'
+                        : `মোট ${toBnDigits(filteredListings.length)}টি বিজ্ঞাপন পাওয়া গেছে`}
             </p>
           </div>
 
-          {view !== 'feed' && (
-            <button
-              type="button"
-              onClick={() => setView('feed')}
-              className="inline-flex min-h-[38px] items-center rounded-xl border border-[#D4DCD6] bg-white px-3.5 py-1.5 text-sm font-semibold text-[#17211E] transition-colors hover:bg-[#F1F5F2] whitespace-nowrap dark:border-[#2B3D36] dark:bg-[#16211D] dark:text-[#EAF1ED]"
-            >
-              মূল তালিকায় ফিরুন
-            </button>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {view === 'feed' && (
+              <button
+                type="button"
+                onClick={() => {
+                  setPostPreset({ kind: 'offer', cat: 'rent' });
+                  setIsPostOpen(true);
+                }}
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#0F5C4D]/35 bg-[#E5F2ED] px-3.5 py-1.5 text-sm font-semibold text-[#0F5C4D] transition-colors hover:bg-[#D4EAE1] whitespace-nowrap dark:border-[#4FC3A1]/40 dark:bg-[#173128] dark:text-[#5FD1AF]"
+              >
+                <Plus className="h-4 w-4" />
+                বাসা ভাড়া হবে? পোস্ট করুন
+              </button>
+            )}
+
+            {view !== 'feed' && (
+              <button
+                type="button"
+                onClick={() => setView('feed')}
+                className="inline-flex min-h-[38px] items-center rounded-xl border border-[#D4DCD6] bg-white px-3.5 py-1.5 text-sm font-semibold text-[#17211E] transition-colors hover:bg-[#F1F5F2] whitespace-nowrap dark:border-[#2B3D36] dark:bg-[#16211D] dark:text-[#EAF1ED]"
+              >
+                মূল তালিকায় ফিরুন
+              </button>
+            )}
+          </div>
         </div>
 
-        {/* Form, Admin View, or Listings Grid */}
-        {view === 'form' ? (
+        {/* Form, Info Pages, Admin View, or Listings Grid */}
+        {view === 'about' ? (
+          <AboutUsPage onNavigateView={navigateToView} />
+        ) : view === 'privacy' ? (
+          <PrivacyPolicyPage onNavigateView={navigateToView} />
+        ) : view === 'contact' ? (
+          <ContactPage onNavigateView={navigateToView} onToast={showToast} />
+        ) : view === 'form' ? (
           <StandaloneWebForm
             initialKind={role === 'seek' ? 'req' : 'offer'}
             ownerId={ownerId}
@@ -980,7 +1044,7 @@ export default function App() {
               showToast('আপনার বিজ্ঞাপনটি সফলভাবে প্রকাশিত হয়েছে');
             }}
             onViewFeed={() => {
-              setView('feed');
+              navigateToView('feed');
             }}
             onShareForm={() =>
               setSharePayload({
@@ -1157,7 +1221,7 @@ export default function App() {
         </section>
       </main>
 
-      <footer className="border-t border-[#DCE3DE] bg-white/60 py-6 dark:border-[#24322C] dark:bg-[#121B17]">
+      <footer className="relative z-10 border-t border-[#DCE3DE] bg-white/80 py-6 backdrop-blur-xs dark:border-[#24322C] dark:bg-[#121B17]/85">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 px-4 text-xs text-[#54635D] sm:flex-row sm:px-6 lg:px-8 dark:text-[#8FA39B]">
           <div className="flex items-center gap-2">
             <span className="font-display text-base font-bold text-[#0F5C4D] dark:text-[#5FD1AF]">
@@ -1166,7 +1230,28 @@ export default function App() {
             <span aria-hidden="true">·</span>
             <span>বাসা ভাড়া, ভ্যান-পিকআপ ও টিউশন বোর্ড</span>
           </div>
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
+            <button
+              type="button"
+              onClick={() => navigateToView('about')}
+              className="font-medium underline-offset-2 hover:text-[#17211E] hover:underline dark:hover:text-[#EAF1ED]"
+            >
+              আমাদের সম্পর্কে (About Us)
+            </button>
+            <button
+              type="button"
+              onClick={() => navigateToView('privacy')}
+              className="font-medium underline-offset-2 hover:text-[#17211E] hover:underline dark:hover:text-[#EAF1ED]"
+            >
+              গোপনীয়তা নীতি (Privacy Policy)
+            </button>
+            <button
+              type="button"
+              onClick={() => navigateToView('contact')}
+              className="font-medium underline-offset-2 hover:text-[#17211E] hover:underline dark:hover:text-[#EAF1ED]"
+            >
+              যোগাযোগ (Contact)
+            </button>
             <button
               type="button"
               onClick={openBoardShare}
@@ -1187,10 +1272,17 @@ export default function App() {
 
       <PostAdModal
         open={isPostOpen}
-        initialKind={role === 'seek' ? 'req' : 'offer'}
+        initialKind={postPreset ? postPreset.kind : role === 'seek' ? 'req' : 'offer'}
+        initialCat={postPreset ? postPreset.cat : 'rent'}
         ownerId={ownerId}
-        onClose={() => setIsPostOpen(false)}
-        onSubmit={handlePostAd}
+        onClose={() => {
+          setIsPostOpen(false);
+          setPostPreset(null);
+        }}
+        onSubmit={(ad) => {
+          setPostPreset(null);
+          handlePostAd(ad);
+        }}
       />
 
       <AdSpaceModal
