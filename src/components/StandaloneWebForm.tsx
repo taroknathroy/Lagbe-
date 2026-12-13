@@ -9,6 +9,7 @@ import {
   Phone,
   RotateCcw,
   Send,
+  Share2,
 } from 'lucide-react';
 import type { AdKind, CategoryId, Listing } from '../types';
 import {
@@ -27,6 +28,7 @@ interface StandaloneWebFormProps {
   ownerId: string;
   onSubmitListing: (listing: Listing) => void;
   onViewFeed: () => void;
+  onShareForm: () => void;
   onToast: (msg: string) => void;
 }
 
@@ -64,6 +66,7 @@ export function StandaloneWebForm({
   ownerId,
   onSubmitListing,
   onViewFeed,
+  onShareForm,
   onToast,
 }: StandaloneWebFormProps) {
   const [kind, setKind] = useState<AdKind>(initialKind);
@@ -197,6 +200,15 @@ export function StandaloneWebForm({
           >
             <Download className="h-4 w-4" />
             HTML ফর্ম কপি ডাউনলোড
+          </button>
+
+          <button
+            type="button"
+            onClick={onShareForm}
+            className="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-[#D4DCD6] bg-white px-4 py-2 text-xs font-semibold text-[#17211E] transition-colors hover:bg-[#F1F5F2] whitespace-nowrap dark:border-[#2B3D36] dark:bg-[#111A16] dark:text-[#EAF1ED]"
+          >
+            <Share2 className="h-4 w-4 text-[#0F5C4D] dark:text-[#4FC3A1]" />
+            ফর্ম শেয়ার (GitHub লিংক)
           </button>
 
           <button

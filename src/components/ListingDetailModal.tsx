@@ -8,6 +8,7 @@ import {
   Flag,
   MapPin,
   Phone,
+  Share2,
   Star,
   X,
 } from 'lucide-react';
@@ -24,6 +25,7 @@ interface ListingDetailModalProps {
   reportCount: number;
   hasReported: boolean;
   onClose: () => void;
+  onShare: (listing: Listing) => void;
   onToggleSave: (id: string) => void;
   onRate: (id: string, stars: number) => void;
   onReport: (id: string) => void;
@@ -39,6 +41,7 @@ export function ListingDetailModal({
   reportCount,
   hasReported,
   onClose,
+  onShare,
   onToggleSave,
   onRate,
   onReport,
@@ -203,6 +206,14 @@ export function ListingDetailModal({
                   className={`h-4 w-4 ${isSaved ? 'fill-[#0F5C4D] text-[#0F5C4D] dark:fill-[#4FC3A1] dark:text-[#4FC3A1]' : ''}`}
                 />
                 {isSaved ? 'সেভ করা' : 'সেভ'}
+              </button>
+              <button
+                type="button"
+                onClick={() => onShare(listing)}
+                className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-[#D4DCD6] bg-white px-3.5 py-2 text-sm font-semibold text-[#17211E] transition-colors hover:bg-[#F1F5F2] whitespace-nowrap dark:border-[#2B3D36] dark:bg-[#16211D] dark:text-[#EAF1ED]"
+              >
+                <Share2 className="h-4 w-4 text-[#0F5C4D] dark:text-[#4FC3A1]" />
+                শেয়ার
               </button>
             </div>
           </div>

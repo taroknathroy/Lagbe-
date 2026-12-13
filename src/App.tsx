@@ -9,6 +9,7 @@ import {
   RotateCcw,
   Search,
   Send,
+  Share2,
   ShieldAlert,
   SlidersHorizontal,
   Sun,
@@ -39,6 +40,7 @@ import { AdminPanel } from './components/AdminPanel';
 import { StandaloneWebForm } from './components/StandaloneWebForm';
 import { AdSpaceBanner } from './components/AdSpaceBanner';
 import { AdSpaceModal } from './components/AdSpaceModal';
+import { ShareModal, type GitHubShareConfig } from './components/ShareModal';
 
 const STORAGE_KEYS = {
   listings: 'lagbe_listings_v1',
@@ -46,6 +48,7 @@ const STORAGE_KEYS = {
   reports: 'lagbe_reports_v1',
   saved: 'lagbe_saved_v1',
   banners: 'lagbe_banners_v1',
+  github: 'lagbe_github_config_v1',
   owner: 'lagbe_owner_id_v1',
   theme: 'lagbe_theme',
 };
@@ -142,6 +145,13 @@ export default function App() {
   const [bannerAds, setBannerAds] = useState<Record<BannerSlotId, BannerAd | null>>(() =>
     loadJson<Record<BannerSlotId, BannerAd | null>>(STORAGE_KEYS.banners, createDefaultBanners())
   );
+  const [gitHubConfig, setGitHubConfig] = useState<GitHubShareConfig>(() =>
+    loadJson<GitHubShareConfig>(STORAGE_KEYS.github, {
+      repoUrl: '',
+      pagesUrl: '',
+      useGitHubBase: false,
+    })
+  );
 
   const [isDark, setIsDark] = useState<boolean>(() => {
     if (typeof document !== 'undefined') {
@@ -167,7 +177,18 @@ export default function App() {
 
   const [isPostOpen, setIsPostOpen] = useState(false);
   const [activeAdSlot, setActiveAdSlot] = useState<BannerSlotId | null>(null);
-  const [detailListingId, setDetailListingId] = useState<string | null>(null);
+  const [detailListingId, setDetailListingId] = useState<string | null>(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      return params.get('ad');
+    }
+    return null;
+  });
+  const [sharePayload, setSharePayload] = useState<{
+    title: string;
+    description?: string;
+    queryParams: Record<string, string>;
+  } | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   useEffect(() => {
@@ -210,6 +231,14 @@ export default function App() {
     }
   }, [bannerAds]);
 
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.github, JSON.stringify(gitHubConfig));
+    } catch {
+      // Ignore
+    }
+  }, [gitHubConfig]);
+
   const showToast = (msg: string) => {
     setToastMsg(msg);
   };
@@ -228,8 +257,13 @@ export default function App() {
     } else {
       url.searchParams.delete('view');
     }
+    if (detailListingId) {
+      url.searchParams.set('ad', detailListingId);
+    } else {
+      url.searchParams.delete('ad');
+    }
     window.history.replaceState({}, '', url.toString());
-  }, [view]);
+  }, [view, detailListingId]);
 
   const toggleTheme = () => {
     const next = !isDark;
@@ -463,6 +497,24 @@ export default function App() {
   const handleRemoveBanner = (slotId: BannerSlotId) => {
     setBannerAds((prev) => ({ ...prev, [slotId]: null }));
     showToast('বিজ্ঞাপন স্পেসটি খালি করা হয়েছে');
+  };
+
+  const openListingShare = (listing: Listing) => {
+    setSharePayload({
+      title: listing.title,
+      description: `${[listing.area, listing.district].filter(Boolean).join(', ')} · ৳${toBnDigits(listing.price)}`,
+      queryParams: { ad: listing.id },
+    });
+  };
+
+  const openBoardShare = () => {
+    const queryParams: Record<string, string> = {};
+    if (view === 'form') queryParams.view = 'form';
+    setSharePayload({
+      title: view === 'form' ? 'লাগবে – বিজ্ঞাপন ওয়েব ফর্ম' : 'লাগবে – ভাড়া, ভ্যান ও টিউশন বোর্ড',
+      description: 'বাসা ভাড়া, ভ্যান-পিকআপ ও টিউশনের নির্ভরযোগ্য স্থানীয় বিজ্ঞাপন বোর্ড',
+      queryParams,
+    });
   };
 
   const detailListing = useMemo(
@@ -858,6 +910,15 @@ export default function App() {
 
               <button
                 type="button"
+                onClick={openBoardShare}
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#D4DCD6] px-3 py-1.5 text-xs font-semibold text-[#17211E] transition-colors hover:bg-[#F1F5F2] whitespace-nowrap dark:border-[#2B3D36] dark:text-[#EAF1ED] dark:hover:bg-[#1E2C27]"
+              >
+                <Share2 className="h-3.5 w-3.5 text-[#0F5C4D] dark:text-[#5FD1AF]" />
+                শেয়ার ও GitHub
+              </button>
+
+              <button
+                type="button"
                 onClick={toggleTheme}
                 aria-label={isDark ? 'লাইট মোডে যান' : 'ডার্ক মোডে যান'}
                 className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#D4DCD6] px-3 py-1.5 text-xs font-semibold text-[#17211E] transition-colors hover:bg-[#F1F5F2] whitespace-nowrap dark:border-[#2B3D36] dark:text-[#EAF1ED] dark:hover:bg-[#1E2C27]"
@@ -920,6 +981,13 @@ export default function App() {
             onViewFeed={() => {
               setView('feed');
             }}
+            onShareForm={() =>
+              setSharePayload({
+                title: 'লাগবে – বিজ্ঞাপন জমা দেওয়ার ওয়েব ফর্ম',
+                description: 'সরাসরি অনলাইনে নতুন বিজ্ঞাপন জমা দিন',
+                queryParams: { view: 'form' },
+              })
+            }
             onToast={showToast}
           />
         ) : view === 'admin' ? (
@@ -978,6 +1046,7 @@ export default function App() {
                 reportCount={getReportCount(item.id)}
                 hasReported={hasReported(item.id)}
                 onOpenDetail={(l) => setDetailListingId(l.id)}
+                onShare={openListingShare}
                 onToggleSave={handleToggleSave}
                 onRate={handleRate}
                 onReport={handleReport}
@@ -1099,6 +1168,13 @@ export default function App() {
           <div className="flex items-center gap-4">
             <button
               type="button"
+              onClick={openBoardShare}
+              className="font-medium underline-offset-2 hover:text-[#17211E] hover:underline dark:hover:text-[#EAF1ED]"
+            >
+              লিংক শেয়ার ও GitHub সেটআপ
+            </button>
+            <button
+              type="button"
               onClick={handleResetDemoData}
               className="font-medium underline-offset-2 hover:text-[#17211E] hover:underline dark:hover:text-[#EAF1ED]"
             >
@@ -1133,9 +1209,21 @@ export default function App() {
         reportCount={detailListing ? getReportCount(detailListing.id) : 0}
         hasReported={detailListing ? hasReported(detailListing.id) : false}
         onClose={() => setDetailListingId(null)}
+        onShare={openListingShare}
         onToggleSave={handleToggleSave}
         onRate={handleRate}
         onReport={handleReport}
+        onToast={showToast}
+      />
+
+      <ShareModal
+        open={sharePayload !== null}
+        shareTitle={sharePayload?.title ?? ''}
+        shareDescription={sharePayload?.description}
+        queryParams={sharePayload?.queryParams ?? {}}
+        gitHubConfig={gitHubConfig}
+        onUpdateGitHubConfig={setGitHubConfig}
+        onClose={() => setSharePayload(null)}
         onToast={showToast}
       />
 

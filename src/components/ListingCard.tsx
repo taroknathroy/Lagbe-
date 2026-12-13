@@ -8,6 +8,7 @@ import {
   MapPin,
   Phone,
   RefreshCw,
+  Share2,
   Star,
   Trash2,
 } from 'lucide-react';
@@ -24,6 +25,7 @@ interface ListingCardProps {
   reportCount: number;
   hasReported: boolean;
   onOpenDetail: (listing: Listing) => void;
+  onShare: (listing: Listing) => void;
   onToggleSave: (id: string) => void;
   onRate: (id: string, stars: number) => void;
   onReport: (id: string) => void;
@@ -41,6 +43,7 @@ export function ListingCard({
   reportCount,
   hasReported,
   onOpenDetail,
+  onShare,
   onToggleSave,
   onRate,
   onReport,
@@ -97,20 +100,33 @@ export function ListingCard({
             district={listing.district}
           />
         )}
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onToggleSave(listing.id);
-          }}
-          aria-label={isSaved ? 'সেভ থেকে সরান' : 'বিজ্ঞাপনটি সেভ করুন'}
-          aria-pressed={isSaved}
-          className="absolute top-3 right-3 flex h-9 w-9 items-center justify-center rounded-xl bg-white/90 text-[#17211E] shadow-xs backdrop-blur-xs transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-[#F2B134] dark:bg-[#111A16]/85 dark:text-[#EAF1ED] dark:hover:bg-[#111A16]"
-        >
-          <Bookmark
-            className={`h-4 w-4 ${isSaved ? 'fill-[#0F5C4D] text-[#0F5C4D] dark:fill-[#4FC3A1] dark:text-[#4FC3A1]' : ''}`}
-          />
-        </button>
+        <div className="absolute top-3 right-3 flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onShare(listing);
+            }}
+            aria-label="লিংক শেয়ার করুন"
+            className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/90 text-[#17211E] shadow-xs backdrop-blur-xs transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-[#F2B134] dark:bg-[#111A16]/85 dark:text-[#EAF1ED] dark:hover:bg-[#111A16]"
+          >
+            <Share2 className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleSave(listing.id);
+            }}
+            aria-label={isSaved ? 'সেভ থেকে সরান' : 'বিজ্ঞাপনটি সেভ করুন'}
+            aria-pressed={isSaved}
+            className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/90 text-[#17211E] shadow-xs backdrop-blur-xs transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-[#F2B134] dark:bg-[#111A16]/85 dark:text-[#EAF1ED] dark:hover:bg-[#111A16]"
+          >
+            <Bookmark
+              className={`h-4 w-4 ${isSaved ? 'fill-[#0F5C4D] text-[#0F5C4D] dark:fill-[#4FC3A1] dark:text-[#4FC3A1]' : ''}`}
+            />
+          </button>
+        </div>
       </div>
 
       <div className="flex flex-1 flex-col p-5">
