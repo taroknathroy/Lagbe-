@@ -16,6 +16,7 @@ interface PostAdModalProps {
   onRequireSignIn: () => void;
   onClose: () => void;
   onSubmit: (input: CreateListingInput) => Promise<boolean>;
+  submitError?: string | null;
 }
 
 const DIVISIONS = Object.keys(BANGLADESH_GEO);
@@ -28,6 +29,7 @@ export function PostAdModal({
   authBusy = false,
   authErrorMessage = null,
   submitting = false,
+  submitError = null,
   onRequireSignIn,
   onClose,
   onSubmit,
@@ -96,6 +98,7 @@ export function PostAdModal({
       return;
     }
 
+    setError('');
     const ok = await onSubmit({
       kind,
       cat,
@@ -387,12 +390,12 @@ export function PostAdModal({
             )}
           </div>
 
-          {error && (
+          {(error || submitError) && (
             <div
               role="alert"
-              className="rounded-xl border border-[#E6C5C1] bg-[#FCECEB] px-3.5 py-2.5 text-sm font-medium text-[#B83B2E] dark:border-[#4D2A26] dark:bg-[#311B18] dark:text-[#FF8A7A]"
+              className="rounded-xl border border-[#E6C5C1] bg-[#FCECEB] px-3.5 py-2.5 text-xs font-medium leading-relaxed text-[#B83B2E] break-words dark:border-[#4D2A26] dark:bg-[#311B18] dark:text-[#FF8A7A]"
             >
-              {error}
+              {error || submitError}
             </div>
           )}
 

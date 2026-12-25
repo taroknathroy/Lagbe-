@@ -157,6 +157,7 @@ export default function App() {
   const [listings, setListings] = useState<Listing[]>([]);
   const [loadingListings, setLoadingListings] = useState(true);
   const [submittingPost, setSubmittingPost] = useState(false);
+  const [submitPostError, setSubmitPostError] = useState<string | null>(null);
   const [seedingDemo, setSeedingDemo] = useState(false);
 
   const [userRatingsMap, setUserRatingsMap] = useState<Record<string, number>>({});
@@ -608,17 +609,23 @@ export default function App() {
 
   const handleCreateListing = async (input: CreateListingInput): Promise<Listing | null> => {
     if (!user) {
-      showToast('বিজ্ঞাপন দিতে প্রথমে Google অ্যাকাউন্টে লগইন করুন');
+      const msg = 'বিজ্ঞাপন দিতে প্রথমে Google অ্যাকাউন্টে লগইন করুন';
+      setSubmitPostError(msg);
+      showToast(msg);
       return null;
     }
+    setSubmitPostError(null);
     setSubmittingPost(true);
     try {
       const created = await createListing(input, user);
       setListings((prev) => [created, ...prev]);
+      setSubmitPostError(null);
       showToast('আপনার বিজ্ঞাপনটি সফলভাবে প্রকাশিত হয়েছে');
       return created;
     } catch (error) {
-      showToast(extractReadableFirestoreError(error));
+      const msg = extractReadableFirestoreError(error);
+      setSubmitPostError(msg);
+      showToast(msg);
       return null;
     } finally {
       setSubmittingPost(false);
@@ -1793,10 +1800,12 @@ export default function App() {
         authBusy={authBusy}
         authErrorMessage={authError?.message ?? null}
         submitting={submittingPost}
+        submitError={submitPostError}
         onRequireSignIn={handleSignIn}
         onClose={() => {
           setIsPostOpen(false);
           setPostPreset(null);
+          setSubmitPostError(null);
         }}
         onSubmit={handlePostAdModalSubmit}
       />

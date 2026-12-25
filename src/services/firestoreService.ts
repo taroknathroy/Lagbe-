@@ -592,12 +592,43 @@ export function extractReadableFirestoreError(error: unknown): string {
       return 'বিজ্ঞাপনটি আর পাওয়া যাচ্ছে না।';
     }
     try {
-      const parsed = JSON.parse(error.message) as { error?: string };
-      if (parsed.error?.includes('permission-denied') || parsed.error?.includes('Missing or insufficient permissions')) {
-        return 'এই কাজটি করার অনুমতি নেই। দয়া করে সঠিক অ্যাকাউন্ট দিয়ে লগইন করুন।';
+      const parsed = JSON.parse(error.message) as {
+        error?: string;
+        operationType?: string;
+        path?: string | null;
+        authInfo?: {
+          userId?: string | null;
+          email?: string | null;
+          emailVerified?: boolean | null;
+        };
+      };
+      const rawErr = parsed.error || '';
+      const detail = [
+        parsed.operationType,
+        parsed.path,
+        parsed.authInfo?.userId ? `uid:${parsed.authInfo.userId.slice(0, 6)}` : 'signed-out',
+        parsed.authInfo?.emailVerified === false ? 'email-unverified' : '',
+      ]
+        .filter(Boolean)
+        .join(' · ');
+
+      if (
+        rawErr.includes('permission-denied') ||
+        rawErr.includes('Missing or insufficient permissions')
+      ) {
+        if (parsed.authInfo?.emailVerified === false) {
+          return `আপনার অ্যাকাউন্টের ইমেইল ভেরিফায়েড নয় (${detail})। ভেরিফায়েড Gmail দিয়ে লগইন করুন।`;
+        }
+        return `এই কাজটি করার অনুমতি নেই (${detail})। দয়া করে সঠিক অ্যাকাউন্ট দিয়ে লগইন করুন।`;
       }
-      if (parsed.error?.includes('offline')) {
+      if (rawErr.includes('offline')) {
         return 'ইন্টারনেট সংযোগ পরীক্ষা করুন।';
+      }
+      if (rawErr.includes('Quota exceeded')) {
+        return 'আজকের ডাটাবেজ ফ্রি লিমিট শেষ হয়েছে। আগামীকাল আবার চেষ্টা করুন।';
+      }
+      if (rawErr) {
+        return `সার্ভার ত্রুটি (${detail}): ${rawErr.slice(0, 80)}`;
       }
     } catch {
       // Fall through
