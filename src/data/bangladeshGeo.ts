@@ -83,6 +83,23 @@ export const BANGLADESH_GEO: Record<string, string[]> = {
 
 export const DAY_MS = 86_400_000;
 
+export const MIN_AD_DURATION_DAYS = 1;
+export const MAX_AD_DURATION_DAYS = 365;
+export const DEFAULT_AD_DURATION_DAYS = 30;
+
+export const AD_DURATION_OPTIONS = [
+  { days: 7, label: '৭ দিন' },
+  { days: 15, label: '১৫ দিন' },
+  { days: 30, label: '৩০ দিন' },
+  { days: 60, label: '৬০ দিন' },
+  { days: 90, label: '৯০ দিন' },
+] as const;
+
+export function clampDurationDays(days: number): number {
+  if (!Number.isFinite(days)) return DEFAULT_AD_DURATION_DAYS;
+  return Math.max(MIN_AD_DURATION_DAYS, Math.min(MAX_AD_DURATION_DAYS, Math.round(days)));
+}
+
 export function toBnDigits(value: number | string): string {
   const bn = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
   return String(value).replace(/\d/g, (d) => bn[Number(d)]);

@@ -236,6 +236,24 @@ export function downloadStandaloneWebFormHtml(): void {
           </div>
         </div>
 
+        <div class="grid">
+          <div class="field">
+            <label for="duration">বিজ্ঞাপনের মেয়াদ (সময়কাল)</label>
+            <select id="duration">
+              <option value="7">৭ দিন</option>
+              <option value="15">১৫ দিন</option>
+              <option value="30" selected>৩০ দিন</option>
+              <option value="60">৬০ দিন</option>
+              <option value="90">৯০ দিন</option>
+              <option value="custom">কাস্টম (নিজের মতো দিন)</option>
+            </select>
+          </div>
+          <div class="field" id="customDaysWrap" style="display:none;">
+            <label for="customDays">কাস্টম দিন (১–৩৬৫)</label>
+            <input id="customDays" type="number" min="1" max="365" inputmode="numeric" value="45" placeholder="যেমন: ৪৫" />
+          </div>
+        </div>
+
         <div class="field">
           <label for="desc">বিস্তারিত বিবরণ</label>
           <textarea id="desc" rows="3" placeholder="সুবিধা, শর্ত এবং যোগাযোগের সময় লিখুন"></textarea>
@@ -313,10 +331,15 @@ export function downloadStandaloneWebFormHtml(): void {
       reader.readAsDataURL(file);
     });
 
+    $("duration").addEventListener("change", function() {
+      $("customDaysWrap").style.display = this.value === "custom" ? "block" : "none";
+    });
+
     $("resetBtn").addEventListener("click", function() {
       $("err").style.display = "none";
       $("resultBox").style.display = "none";
       $("previewImg").style.display = "none";
+      $("customDaysWrap").style.display = "none";
       $("district").innerHTML = "";
       $("district").add(new Option("জেলা বেছে নিন", ""));
       $("district").disabled = true;
@@ -333,9 +356,16 @@ export function downloadStandaloneWebFormHtml(): void {
       var desc = $("desc").value.trim();
       var catId = $("cat").value;
       var catObj = CATS.find(function(c) { return c.id === catId; }) || CATS[0];
+      var durChoice = $("duration").value;
+      var days = durChoice === "custom" ? parseInt($("customDays").value, 10) : parseInt(durChoice, 10);
 
       if (!title || isNaN(price) || price < 0 || !dv || !ds || !/^01\\d{9}$/.test(phone)) {
         $("err").textContent = "শিরোনাম, বিভাগ, জেলা, দাম এবং ১১ সংখ্যার ফোন নম্বর (01 দিয়ে শুরু) সঠিকভাবে দিন।";
+        $("err").style.display = "block";
+        return;
+      }
+      if (isNaN(days) || days < 1 || days > 365) {
+        $("err").textContent = "মেয়াদ ১ থেকে ৩৬৫ দিনের মধ্যে লিখুন।";
         $("err").style.display = "block";
         return;
       }
@@ -349,7 +379,7 @@ export function downloadStandaloneWebFormHtml(): void {
       p1.innerHTML = "<strong>" + title.replace(/</g, "&lt;") + "</strong> — ৳" + toBn(price) + catObj.unit;
       var p2 = document.createElement("p");
       p2.className = "meta";
-      p2.textContent = catObj.name + " · " + (currentKind === "offer" ? "দিচ্ছি" : "খুঁজছি") + " · " + (area ? area + ", " : "") + ds + ", " + dv + " · ফোন: " + toBn(phone);
+      p2.textContent = catObj.name + " · " + (currentKind === "offer" ? "দিচ্ছি" : "খুঁজছি") + " · মেয়াদ: " + toBn(days) + " দিন · " + (area ? area + ", " : "") + ds + ", " + dv + " · ফোন: " + toBn(phone);
       var p3 = document.createElement("p");
       p3.textContent = desc || "বিস্তারিত বিবরণ দেওয়া হয়নি।";
       var printBtn = document.createElement("button");

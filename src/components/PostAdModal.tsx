@@ -2,7 +2,15 @@ import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { ImagePlus, X } from 'lucide-react';
 import type { AdKind, CategoryId } from '../types';
 import type { CreateListingInput } from '../services/firestoreService';
-import { BANGLADESH_GEO, CATEGORIES } from '../data/bangladeshGeo';
+import {
+  AD_DURATION_OPTIONS,
+  BANGLADESH_GEO,
+  CATEGORIES,
+  DEFAULT_AD_DURATION_DAYS,
+  MAX_AD_DURATION_DAYS,
+  MIN_AD_DURATION_DAYS,
+  toBnDigits,
+} from '../data/bangladeshGeo';
 import { compressImageForFirestore } from '../utils/compressImage';
 
 interface PostAdModalProps {
@@ -44,8 +52,23 @@ export function PostAdModal({
   const [desc, setDesc] = useState('');
   const [phone, setPhone] = useState('');
   const [imgData, setImgData] = useState<string>('');
+  const [durationChoice, setDurationChoice] = useState<string>(String(DEFAULT_AD_DURATION_DAYS));
+  const [customDays, setCustomDays] = useState<string>('45');
   const [error, setError] = useState('');
   const [uploading, setUploading] = useState(false);
+
+  const parsedCustomDays = parseInt(customDays, 10);
+  const isCustomDurationValid =
+    durationChoice !== 'custom' ||
+    (!Number.isNaN(parsedCustomDays) &&
+      parsedCustomDays >= MIN_AD_DURATION_DAYS &&
+      parsedCustomDays <= MAX_AD_DURATION_DAYS);
+  const effectiveDurationDays =
+    durationChoice === 'custom'
+      ? isCustomDurationValid
+        ? parsedCustomDays
+        : DEFAULT_AD_DURATION_DAYS
+      : parseInt(durationChoice, 10) || DEFAULT_AD_DURATION_DAYS;
 
   useEffect(() => {
     if (open) {
@@ -98,6 +121,11 @@ export function PostAdModal({
       return;
     }
 
+    if (!isCustomDurationValid) {
+      setError(`মেয়াদ ${toBnDigits(MIN_AD_DURATION_DAYS)} থেকে ${toBnDigits(MAX_AD_DURATION_DAYS)} দিনের মধ্যে লিখুন।`);
+      return;
+    }
+
     setError('');
     const ok = await onSubmit({
       kind,
@@ -109,6 +137,7 @@ export function PostAdModal({
       price: parsedPrice,
       desc: desc.trim(),
       phone: cleanPhone,
+      durationDays: effectiveDurationDays,
       ...(imgData ? { img: imgData } : {}),
     });
 
@@ -119,6 +148,8 @@ export function PostAdModal({
       setDesc('');
       setPhone('');
       setImgData('');
+      setDurationChoice(String(DEFAULT_AD_DURATION_DAYS));
+      setCustomDays('45');
       setError('');
     }
   };
@@ -141,7 +172,7 @@ export function PostAdModal({
               নতুন বিজ্ঞাপন দিন
             </h2>
             <p className="mt-0.5 text-sm text-[#54635D] dark:text-[#98ABA4]">
-              বিজ্ঞাপনটি ৩০ দিনের জন্য প্রকাশিত থাকবে
+              বিজ্ঞাপনটি {toBnDigits(effectiveDurationDays)} দিনের জন্য প্রকাশিত থাকবে
             </p>
           </div>
           <button
@@ -338,6 +369,46 @@ export function PostAdModal({
             </div>
           </div>
 
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="post-duration" className="mb-1.5 block text-sm font-semibold">
+                বিজ্ঞাপনের মেয়াদ (সময়কাল)
+              </label>
+              <select
+                id="post-duration"
+                value={durationChoice}
+                onChange={(e) => setDurationChoice(e.target.value)}
+                className="min-h-[44px] w-full rounded-xl border border-[#D4DCD6] bg-white px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-[#F2B134] dark:border-[#2B3D36] dark:bg-[#111A16]"
+              >
+                {AD_DURATION_OPTIONS.map((opt) => (
+                  <option key={opt.days} value={String(opt.days)}>
+                    {opt.label}
+                  </option>
+                ))}
+                <option value="custom">কাস্টম (নিজের মতো দিন)</option>
+              </select>
+            </div>
+
+            {durationChoice === 'custom' && (
+              <div>
+                <label htmlFor="post-custom-days" className="mb-1.5 block text-sm font-semibold">
+                  কাস্টম দিন ({toBnDigits(MIN_AD_DURATION_DAYS)}–{toBnDigits(MAX_AD_DURATION_DAYS)})
+                </label>
+                <input
+                  id="post-custom-days"
+                  type="number"
+                  inputMode="numeric"
+                  min={MIN_AD_DURATION_DAYS}
+                  max={MAX_AD_DURATION_DAYS}
+                  placeholder="যেমন: ৪৫"
+                  value={customDays}
+                  onChange={(e) => setCustomDays(e.target.value)}
+                  className="min-h-[44px] w-full rounded-xl border border-[#D4DCD6] bg-white px-3 py-2 text-sm tabular-nums focus-visible:outline-2 focus-visible:outline-[#F2B134] dark:border-[#2B3D36] dark:bg-[#111A16]"
+                />
+              </div>
+            )}
+          </div>
+
           <div>
             <label htmlFor="post-desc" className="mb-1.5 block text-sm font-semibold">
               বিস্তারিত বিবরণ
@@ -412,7 +483,7 @@ export function PostAdModal({
               disabled={uploading || submitting || !isSignedIn}
               className="min-h-[44px] rounded-xl bg-[#0F5C4D] px-6 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#0B4A3E] disabled:opacity-50 whitespace-nowrap dark:bg-[#4FC3A1] dark:text-[#08241B] dark:hover:bg-[#64D0B0]"
             >
-              {submitting ? 'প্রকাশ হচ্ছে...' : 'প্রকাশ করুন (৩০ দিন)'}
+              {submitting ? 'প্রকাশ হচ্ছে...' : `প্রকাশ করুন (${toBnDigits(effectiveDurationDays)} দিন)`}
             </button>
           </div>
         </form>

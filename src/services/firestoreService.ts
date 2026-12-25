@@ -15,7 +15,12 @@ import {
 } from 'firebase/firestore';
 import type { User } from 'firebase/auth';
 import { ADMIN_EMAIL, OperationType, db, handleFirestoreError } from '../firebase';
-import { DAY_MS, createSeedListings } from '../data/bangladeshGeo';
+import {
+  DAY_MS,
+  DEFAULT_AD_DURATION_DAYS,
+  clampDurationDays,
+  createSeedListings,
+} from '../data/bangladeshGeo';
 import type {
   AdKind,
   BannerAd,
@@ -150,6 +155,7 @@ export interface CreateListingInput {
   desc: string;
   phone: string;
   img?: string;
+  durationDays?: number;
 }
 
 export async function createListing(
@@ -158,7 +164,8 @@ export async function createListing(
 ): Promise<Listing> {
   const id = makeId('ad');
   const now = Date.now();
-  const expires = now + 30 * DAY_MS;
+  const durationDays = clampDurationDays(input.durationDays ?? DEFAULT_AD_DURATION_DAYS);
+  const expires = now + durationDays * DAY_MS;
   const cleanPhone = input.phone.replace(/\D/g, '');
   const cleanImg = input.img && input.img.length <= MAX_IMAGE_DATA_LENGTH ? input.img : '';
   const ownerName = clampStr(user.displayName || '', 80);
@@ -217,8 +224,11 @@ export async function createListing(
   }
 }
 
-export async function renewListing(id: string): Promise<number> {
-  const nextExpires = Date.now() + 30 * DAY_MS;
+export async function renewListing(
+  id: string,
+  durationDays = DEFAULT_AD_DURATION_DAYS
+): Promise<number> {
+  const nextExpires = Date.now() + clampDurationDays(durationDays) * DAY_MS;
   try {
     await updateDoc(doc(db, 'listings', id), {
       expires: nextExpires,

@@ -172,6 +172,8 @@ export function AdSpaceModal({
                 <option value="7">৭ দিন</option>
                 <option value="15">১৫ দিন</option>
                 <option value="30">৩০ দিন</option>
+                <option value="60">৬০ দিন</option>
+                <option value="90">৯০ দিন</option>
               </select>
             </div>
           </div>

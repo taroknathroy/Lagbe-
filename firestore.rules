@@ -29,14 +29,14 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return isVerifiedUser() && (
-        request.auth.token.email == 'taroknathroy7@gmail.com' ||
+      return isSignedIn() && (
+        (isVerifiedUser() && request.auth.token.email == 'taroknathroy7@gmail.com') ||
         exists(/databases/$(database)/documents/admins/$(request.auth.uid))
       );
     }
 
     function isOwner(ownerUid) {
-      return isVerifiedUser() && request.auth.uid == ownerUid;
+      return isSignedIn() && request.auth.uid == ownerUid;
     }
 
     function validOptionalString(data, key, maxLen) {
@@ -146,9 +146,9 @@ service cloud.firestore {
 
       allow list: if resource.data.status == 'active' ||
         isAdmin() ||
-        (isVerifiedUser() && resource.data.owner == request.auth.uid);
+        (isSignedIn() && resource.data.owner == request.auth.uid);
 
-      allow create: if isVerifiedUser() &&
+      allow create: if isSignedIn() &&
         isValidId(listingId) &&
         isValidListing(incoming(), listingId) &&
         incoming().owner == request.auth.uid &&
@@ -158,7 +158,7 @@ service cloud.firestore {
         incoming().reportCount == 0 &&
         (isAdmin() || (incoming().verified == false && incoming().status == 'active'));
 
-      allow update: if isVerifiedUser() &&
+      allow update: if isSignedIn() &&
         isValidId(listingId) &&
         isValidListing(incoming(), listingId) &&
         incoming().id == existing().id &&
@@ -200,8 +200,8 @@ service cloud.firestore {
       // Per-user Ratings Subcollection (one rating per user per listing)
       match /ratings/{userId} {
         allow get: if isValidId(listingId) && isValidId(userId) && (isOwner(userId) || isAdmin());
-        allow list: if isAdmin() || (isVerifiedUser() && resource.data.userId == request.auth.uid);
-        allow create: if isVerifiedUser() &&
+        allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+        allow create: if isSignedIn() &&
           isValidId(listingId) &&
           isValidId(userId) &&
           request.auth.uid == userId &&
@@ -214,8 +214,8 @@ service cloud.firestore {
       // Per-user Reports Subcollection (one report per user per listing)
       match /reports/{userId} {
         allow get: if isValidId(listingId) && isValidId(userId) && (isOwner(userId) || isAdmin());
-        allow list: if isAdmin() || (isVerifiedUser() && resource.data.userId == request.auth.uid);
-        allow create: if isVerifiedUser() &&
+        allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+        allow create: if isSignedIn() &&
           isValidId(listingId) &&
           isValidId(userId) &&
           request.auth.uid == userId &&

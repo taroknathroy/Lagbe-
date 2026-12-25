@@ -14,8 +14,12 @@ import {
 import type { AdKind, CategoryId, Listing } from '../types';
 import type { CreateListingInput } from '../services/firestoreService';
 import {
+  AD_DURATION_OPTIONS,
   BANGLADESH_GEO,
   CATEGORIES,
+  DEFAULT_AD_DURATION_DAYS,
+  MAX_AD_DURATION_DAYS,
+  MIN_AD_DURATION_DAYS,
   formatPriceBn,
   getCategoryMeta,
   toBnDigits,
@@ -59,6 +63,8 @@ export function StandaloneWebForm({
   const [desc, setDesc] = useState('');
   const [phone, setPhone] = useState('');
   const [imgData, setImgData] = useState('');
+  const [durationChoice, setDurationChoice] = useState<string>(String(DEFAULT_AD_DURATION_DAYS));
+  const [customDays, setCustomDays] = useState<string>('45');
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
   const [copiedLink, setCopiedLink] = useState(false);
@@ -66,6 +72,19 @@ export function StandaloneWebForm({
 
   const districts = division ? BANGLADESH_GEO[division] ?? [] : [];
   const catMeta = getCategoryMeta(cat);
+
+  const parsedCustomDays = parseInt(customDays, 10);
+  const isCustomDurationValid =
+    durationChoice !== 'custom' ||
+    (!Number.isNaN(parsedCustomDays) &&
+      parsedCustomDays >= MIN_AD_DURATION_DAYS &&
+      parsedCustomDays <= MAX_AD_DURATION_DAYS);
+  const effectiveDurationDays =
+    durationChoice === 'custom'
+      ? isCustomDurationValid
+        ? parsedCustomDays
+        : DEFAULT_AD_DURATION_DAYS
+      : parseInt(durationChoice, 10) || DEFAULT_AD_DURATION_DAYS;
 
   const [submitting, setSubmitting] = useState(false);
 
@@ -93,6 +112,8 @@ export function StandaloneWebForm({
     setDesc('');
     setPhone('');
     setImgData('');
+    setDurationChoice(String(DEFAULT_AD_DURATION_DAYS));
+    setCustomDays('45');
     setError('');
   };
 
@@ -136,6 +157,11 @@ export function StandaloneWebForm({
       return;
     }
 
+    if (!isCustomDurationValid) {
+      setError(`মেয়াদ ${toBnDigits(MIN_AD_DURATION_DAYS)} থেকে ${toBnDigits(MAX_AD_DURATION_DAYS)} দিনের মধ্যে লিখুন।`);
+      return;
+    }
+
     setError('');
     setSubmitting(true);
     try {
@@ -149,6 +175,7 @@ export function StandaloneWebForm({
         price: parsedPrice,
         desc: desc.trim(),
         phone: cleanPhone,
+        durationDays: effectiveDurationDays,
         ...(imgData ? { img: imgData } : {}),
       });
       if (created) {
@@ -414,6 +441,46 @@ export function StandaloneWebForm({
             </div>
           </div>
 
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="wf-duration" className="mb-1.5 block text-sm font-semibold">
+                বিজ্ঞাপনের মেয়াদ (সময়কাল)
+              </label>
+              <select
+                id="wf-duration"
+                value={durationChoice}
+                onChange={(e) => setDurationChoice(e.target.value)}
+                className="min-h-[44px] w-full rounded-xl border border-[#D4DCD6] bg-[#FAFBF9] px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-[#F2B134] dark:border-[#2B3D36] dark:bg-[#111A16]"
+              >
+                {AD_DURATION_OPTIONS.map((opt) => (
+                  <option key={opt.days} value={String(opt.days)}>
+                    {opt.label}
+                  </option>
+                ))}
+                <option value="custom">কাস্টম (নিজের মতো দিন)</option>
+              </select>
+            </div>
+
+            {durationChoice === 'custom' && (
+              <div>
+                <label htmlFor="wf-custom-days" className="mb-1.5 block text-sm font-semibold">
+                  কাস্টম দিন ({toBnDigits(MIN_AD_DURATION_DAYS)}–{toBnDigits(MAX_AD_DURATION_DAYS)})
+                </label>
+                <input
+                  id="wf-custom-days"
+                  type="number"
+                  inputMode="numeric"
+                  min={MIN_AD_DURATION_DAYS}
+                  max={MAX_AD_DURATION_DAYS}
+                  placeholder="যেমন: ৪৫"
+                  value={customDays}
+                  onChange={(e) => setCustomDays(e.target.value)}
+                  className="min-h-[44px] w-full rounded-xl border border-[#D4DCD6] bg-[#FAFBF9] px-3 py-2 text-sm tabular-nums focus-visible:outline-2 focus-visible:outline-[#F2B134] dark:border-[#2B3D36] dark:bg-[#111A16]"
+                />
+              </div>
+            )}
+          </div>
+
           <div>
             <label htmlFor="wf-desc" className="mb-1.5 block text-sm font-semibold">
               বিস্তারিত বিবরণ
@@ -483,7 +550,7 @@ export function StandaloneWebForm({
               className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#0F5C4D] px-6 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#0B4A3E] disabled:opacity-50 whitespace-nowrap dark:bg-[#4FC3A1] dark:text-[#08241B] dark:hover:bg-[#64D0B0]"
             >
               <Send className="h-4 w-4" />
-              {submitting ? 'প্রকাশ হচ্ছে...' : 'প্রকাশ করুন (৩০ দিন)'}
+              {submitting ? 'প্রকাশ হচ্ছে...' : `প্রকাশ করুন (${toBnDigits(effectiveDurationDays)} দিন)`}
             </button>
           </div>
         </form>
@@ -525,7 +592,7 @@ export function StandaloneWebForm({
                 {kind === 'req' ? 'খুঁজছেন' : 'দিচ্ছেন'}
               </span>
               <span aria-hidden="true">·</span>
-              <span>৩০ দিন বাকি</span>
+              <span>{toBnDigits(effectiveDurationDays)} দিন বাকি</span>
             </div>
 
             <div className="mt-2 flex items-start justify-between gap-3">

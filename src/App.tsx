@@ -63,7 +63,9 @@ import type {
 import {
   BANGLADESH_GEO,
   CATEGORIES,
+  DEFAULT_AD_DURATION_DAYS,
   assetUrl,
+  clampDurationDays,
   toBnDigits,
 } from './data/bangladeshGeo';
 import { ListingCard } from './components/ListingCard';
@@ -619,8 +621,9 @@ export default function App() {
     try {
       const created = await createListing(input, user);
       setListings((prev) => [created, ...prev]);
+      const days = clampDurationDays(input.durationDays ?? DEFAULT_AD_DURATION_DAYS);
       setSubmitPostError(null);
-      showToast('আপনার বিজ্ঞাপনটি সফলভাবে প্রকাশিত হয়েছে');
+      showToast(`আপনার বিজ্ঞাপনটি ${toBnDigits(days)} দিনের জন্য প্রকাশিত হয়েছে`);
       return created;
     } catch (error) {
       const msg = extractReadableFirestoreError(error);
@@ -686,17 +689,18 @@ export default function App() {
     }
   };
 
-  const handleRenew = async (adId: string) => {
+  const handleRenew = async (adId: string, durationDays = DEFAULT_AD_DURATION_DAYS) => {
     if (!user) {
       showToast('নবায়ন করতে লগইন করুন');
       return;
     }
+    const clampedDays = clampDurationDays(durationDays);
     try {
-      const expires = await renewListing(adId);
+      const expires = await renewListing(adId, clampedDays);
       setListings((prev) =>
         prev.map((item) => (item.id === adId ? { ...item, expires } : item))
       );
-      showToast('বিজ্ঞাপনের মেয়াদ আরও ৩০ দিন বাড়ানো হয়েছে');
+      showToast(`বিজ্ঞাপনের মেয়াদ আরও ${toBnDigits(clampedDays)} দিন বাড়ানো হয়েছে`);
     } catch (error) {
       showToast(extractReadableFirestoreError(error));
     }
