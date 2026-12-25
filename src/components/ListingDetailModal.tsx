@@ -231,9 +231,10 @@ export function ListingDetailModal({
                       <button
                         key={star}
                         type="button"
+                        disabled={userRating !== null}
                         onClick={() => onRate(listing.id, star)}
                         aria-label={`${toBnDigits(star)} স্টার`}
-                        className="flex h-9 w-9 items-center justify-center rounded-lg transition-colors hover:bg-[#F7EEDB] dark:hover:bg-[#2B2415]"
+                        className="flex h-9 w-9 items-center justify-center rounded-lg transition-colors hover:bg-[#F7EEDB] disabled:cursor-not-allowed disabled:hover:bg-transparent dark:hover:bg-[#2B2415]"
                       >
                         <Star
                           className={`h-5 w-5 ${
@@ -246,6 +247,11 @@ export function ListingDetailModal({
                     );
                   })}
                 </div>
+                {userRating !== null && (
+                  <span className="ml-1 text-xs font-medium text-[#0F5C4D] dark:text-[#5FD1AF]">
+                    (আপনার রেটিং: {toBnDigits(userRating)})
+                  </span>
+                )}
                 {ratingInfo && (
                   <span className="ml-1 text-xs tabular-nums text-[#54635D] dark:text-[#98ABA4]">
                     গড় {toBnDigits(ratingInfo.avg.toFixed(1))} ({toBnDigits(ratingInfo.count)} জন)

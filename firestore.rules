@@ -1,0 +1,245 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'taroknathroy7@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOwner(ownerUid) {
+      return isVerifiedUser() && request.auth.uid == ownerUid;
+    }
+
+    function validOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    // --- Validation Blueprints ---
+    function isValidListing(data, listingId) {
+      return data.keys().hasAll([
+        'id', 'kind', 'cat', 'title', 'division', 'district', 'area',
+        'price', 'desc', 'phone', 'owner', 'created', 'createdAt',
+        'expires', 'verified', 'status', 'ratingSum', 'ratingCount', 'reportCount'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'kind', 'cat', 'title', 'division', 'district', 'area',
+        'price', 'desc', 'phone', 'img', 'owner', 'ownerName', 'created',
+        'createdAt', 'updatedAt', 'expires', 'verified', 'status',
+        'ratingSum', 'ratingCount', 'reportCount'
+      ]) &&
+      data.id == listingId &&
+      isValidId(data.id) &&
+      data.kind in ['offer', 'req'] &&
+      data.cat in ['rent', 'move', 'tuition', 'shop', 'other'] &&
+      data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+      data.division is string && data.division.size() >= 1 && data.division.size() <= 40 &&
+      data.district is string && data.district.size() >= 1 && data.district.size() <= 40 &&
+      data.area is string && data.area.size() <= 80 &&
+      data.price is number && data.price >= 0 && data.price <= 100000000 &&
+      data.desc is string && data.desc.size() <= 1200 &&
+      data.phone is string && data.phone.size() == 11 && data.phone.matches('^01[0-9]{9}$') &&
+      validOptionalString(data, 'img', 350000) &&
+      validOptionalString(data, 'ownerName', 80) &&
+      data.owner is string && data.owner.size() >= 1 && data.owner.size() <= 128 &&
+      data.created is number && data.created > 0 &&
+      data.createdAt is timestamp &&
+      (!('updatedAt' in data) || data.updatedAt is timestamp) &&
+      data.expires is number && data.expires > 0 &&
+      data.verified is bool &&
+      data.status in ['active', 'hidden'] &&
+      data.ratingSum is number && data.ratingSum >= 0 &&
+      data.ratingCount is number && data.ratingCount >= 0 &&
+      data.reportCount is number && data.reportCount >= 0;
+    }
+
+    function isValidRating(data, listingId, userId) {
+      return data.keys().hasAll(['adId', 'userId', 'stars', 'createdAt']) &&
+        data.keys().hasOnly(['adId', 'userId', 'stars', 'createdAt']) &&
+        data.adId == listingId &&
+        isValidId(data.adId) &&
+        data.userId == userId &&
+        data.userId == request.auth.uid &&
+        data.stars is number && data.stars >= 1 && data.stars <= 5 &&
+        data.createdAt == request.time;
+    }
+
+    function isValidReport(data, listingId, userId) {
+      return data.keys().hasAll(['adId', 'userId', 'createdAt']) &&
+        data.keys().hasOnly(['adId', 'userId', 'createdAt']) &&
+        data.adId == listingId &&
+        isValidId(data.adId) &&
+        data.userId == userId &&
+        data.userId == request.auth.uid &&
+        data.createdAt == request.time;
+    }
+
+    function isValidBanner(data, slotId) {
+      return slotId in ['top-banner', 'bottom-left', 'bottom-right'] &&
+        data.keys().hasAll(['slotId', 'title', 'subtitle', 'ctaLabel', 'contactOrUrl', 'days', 'created', 'updatedAt', 'active']) &&
+        data.keys().hasOnly(['slotId', 'title', 'subtitle', 'ctaLabel', 'contactOrUrl', 'img', 'days', 'created', 'updatedAt', 'active']) &&
+        data.slotId == slotId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.subtitle is string && data.subtitle.size() >= 1 && data.subtitle.size() <= 240 &&
+        data.ctaLabel is string && data.ctaLabel.size() >= 1 && data.ctaLabel.size() <= 40 &&
+        data.contactOrUrl is string && data.contactOrUrl.size() >= 1 && data.contactOrUrl.size() <= 200 &&
+        validOptionalString(data, 'img', 350000) &&
+        data.days is number && data.days >= 1 && data.days <= 365 &&
+        data.created is number && data.created > 0 &&
+        data.updatedAt == request.time &&
+        data.active is bool;
+    }
+
+    function isValidContactMessage(data, messageId) {
+      return data.keys().hasAll(['id', 'name', 'contact', 'subject', 'message', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'name', 'contact', 'subject', 'message', 'createdAt']) &&
+        data.id == messageId &&
+        isValidId(data.id) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+        data.contact is string && data.contact.size() >= 1 && data.contact.size() <= 120 &&
+        data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 100 &&
+        data.message is string && data.message.size() >= 1 && data.message.size() <= 1500 &&
+        data.createdAt == request.time;
+    }
+
+    // --- Admin Marker Collection ---
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && isSignedIn() && request.auth.uid == userId;
+      allow list, create, update, delete: if false;
+    }
+
+    // --- Classified Listings Collection ---
+    match /listings/{listingId} {
+      allow get: if isValidId(listingId) && (
+        existing().status == 'active' ||
+        isAdmin() ||
+        isOwner(existing().owner)
+      );
+
+      allow list: if resource.data.status == 'active' ||
+        isAdmin() ||
+        (isVerifiedUser() && resource.data.owner == request.auth.uid);
+
+      allow create: if isVerifiedUser() &&
+        isValidId(listingId) &&
+        isValidListing(incoming(), listingId) &&
+        incoming().owner == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().ratingSum == 0 &&
+        incoming().ratingCount == 0 &&
+        incoming().reportCount == 0 &&
+        (isAdmin() || (incoming().verified == false && incoming().status == 'active'));
+
+      allow update: if isVerifiedUser() &&
+        isValidId(listingId) &&
+        isValidListing(incoming(), listingId) &&
+        incoming().id == existing().id &&
+        incoming().owner == existing().owner &&
+        incoming().created == existing().created &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          // Tier 1: Admin full moderation actions (verify, status, renew, clear reports)
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['verified', 'status', 'reportCount', 'expires', 'updatedAt'])) ||
+          // Tier 1: Owner renewal action
+          (isOwner(existing().owner) && incoming().diff(existing()).affectedKeys().hasOnly(['expires', 'updatedAt'])) ||
+          // Tier 2: Non-owner atomic rating submission (one per user verified via existsAfter)
+          (
+            !isOwner(existing().owner) &&
+            !exists(/databases/$(database)/documents/listings/$(listingId)/ratings/$(request.auth.uid)) &&
+            existsAfter(/databases/$(database)/documents/listings/$(listingId)/ratings/$(request.auth.uid)) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['ratingSum', 'ratingCount', 'updatedAt']) &&
+            incoming().ratingCount == existing().ratingCount + 1 &&
+            incoming().ratingSum >= existing().ratingSum + 1 &&
+            incoming().ratingSum <= existing().ratingSum + 5
+          ) ||
+          // Tier 2: Non-owner atomic spam report submission (auto-hides on 3rd report)
+          (
+            !isOwner(existing().owner) &&
+            !exists(/databases/$(database)/documents/listings/$(listingId)/reports/$(request.auth.uid)) &&
+            existsAfter(/databases/$(database)/documents/listings/$(listingId)/reports/$(request.auth.uid)) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['reportCount', 'status', 'updatedAt']) &&
+            incoming().reportCount == existing().reportCount + 1 &&
+            (
+              (incoming().reportCount >= 3 && incoming().status == 'hidden') ||
+              (incoming().reportCount < 3 && incoming().status == existing().status)
+            )
+          )
+        );
+
+      allow delete: if isValidId(listingId) && (isOwner(existing().owner) || isAdmin());
+
+      // Per-user Ratings Subcollection (one rating per user per listing)
+      match /ratings/{userId} {
+        allow get: if isValidId(listingId) && isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow list: if isAdmin() || (isVerifiedUser() && resource.data.userId == request.auth.uid);
+        allow create: if isVerifiedUser() &&
+          isValidId(listingId) &&
+          isValidId(userId) &&
+          request.auth.uid == userId &&
+          isValidRating(incoming(), listingId, userId) &&
+          exists(/databases/$(database)/documents/listings/$(listingId)) &&
+          get(/databases/$(database)/documents/listings/$(listingId)).data.owner != request.auth.uid;
+        allow update, delete: if false;
+      }
+
+      // Per-user Reports Subcollection (one report per user per listing)
+      match /reports/{userId} {
+        allow get: if isValidId(listingId) && isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow list: if isAdmin() || (isVerifiedUser() && resource.data.userId == request.auth.uid);
+        allow create: if isVerifiedUser() &&
+          isValidId(listingId) &&
+          isValidId(userId) &&
+          request.auth.uid == userId &&
+          isValidReport(incoming(), listingId, userId) &&
+          exists(/databases/$(database)/documents/listings/$(listingId)) &&
+          get(/databases/$(database)/documents/listings/$(listingId)).data.owner != request.auth.uid;
+        allow update: if false;
+        allow delete: if isAdmin();
+      }
+    }
+
+    // --- Promotional Banner Ad Spaces (Admin-Only Write) ---
+    match /banners/{slotId} {
+      allow get: if slotId in ['top-banner', 'bottom-left', 'bottom-right'];
+      allow list: if resource.data.slotId in ['top-banner', 'bottom-left', 'bottom-right'];
+      allow create, update: if isAdmin() && isValidBanner(incoming(), slotId);
+      allow delete: if isAdmin() && slotId in ['top-banner', 'bottom-left', 'bottom-right'];
+    }
+
+    // --- Contact Us Submissions (PII Isolated: Admin-Only Read) ---
+    match /contactMessages/{messageId} {
+      allow get, list, delete: if isAdmin();
+      allow create: if isValidId(messageId) && isValidContactMessage(incoming(), messageId);
+      allow update: if false;
+    }
+  }
+}

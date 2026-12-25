@@ -19,9 +19,11 @@ import { CategoryVisualFallback } from './CategoryVisualFallback';
 interface ListingCardProps {
   listing: Listing;
   isMine: boolean;
+  isAdmin?: boolean;
   isSaved: boolean;
   role: RoleMode;
   ratingInfo: { avg: number; count: number } | null;
+  userRating?: number | null;
   reportCount: number;
   hasReported: boolean;
   onOpenDetail: (listing: Listing) => void;
@@ -37,9 +39,11 @@ interface ListingCardProps {
 export function ListingCard({
   listing,
   isMine,
+  isAdmin = false,
   isSaved,
   role,
   ratingInfo,
+  userRating = null,
   reportCount,
   hasReported,
   onOpenDetail,
@@ -239,38 +243,42 @@ export function ListingCard({
               বিস্তারিত
             </button>
 
-            {isMine ? (
+            {isMine || isAdmin ? (
               <div className="flex w-full items-center gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => onRenew(listing.id)}
-                  className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#D4DCD6] px-3 py-1.5 text-xs font-semibold text-[#0F5C4D] transition-colors hover:bg-[#E5F2ED] whitespace-nowrap dark:border-[#2B3D36] dark:text-[#5FD1AF] dark:hover:bg-[#19332A]"
-                >
-                  <RefreshCw className="h-3.5 w-3.5" />
-                  ৩০ দিন নবায়ন
-                </button>
+                {isMine && (
+                  <button
+                    type="button"
+                    onClick={() => onRenew(listing.id)}
+                    className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#D4DCD6] px-3 py-1.5 text-xs font-semibold text-[#0F5C4D] transition-colors hover:bg-[#E5F2ED] whitespace-nowrap dark:border-[#2B3D36] dark:text-[#5FD1AF] dark:hover:bg-[#19332A]"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    ৩০ দিন নবায়ন
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => onDelete(listing.id)}
-                  className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-[#E6C5C1] px-3 py-1.5 text-xs font-semibold text-[#B83B2E] transition-colors hover:bg-[#FCECEB] whitespace-nowrap dark:border-[#4D2A26] dark:text-[#FF8A7A] dark:hover:bg-[#311B18]"
+                  className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-[#E6C5C1] px-3 py-1.5 text-xs font-semibold text-[#B83B2E] transition-colors hover:bg-[#FCECEB] whitespace-nowrap dark:border-[#4D2A26] dark:text-[#FF8A7A] dark:hover:bg-[#311B18] ${
+                    !isMine ? 'flex-1' : ''
+                  }`}
                 >
                   <Trash2 className="h-3.5 w-3.5" />
-                  মুছুন
+                  {isMine ? 'মুছুন' : 'অ্যাডমিন: মুছুন'}
                 </button>
               </div>
             ) : (
               <div className="flex w-full items-center justify-between gap-2 pt-1">
                 <select
                   aria-label="রেটিং দিন"
-                  defaultValue=""
+                  value={userRating ? String(userRating) : ''}
+                  disabled={userRating !== null}
                   onChange={(e) => {
                     const val = Number(e.target.value);
                     if (val) {
                       onRate(listing.id, val);
-                      e.target.value = '';
                     }
                   }}
-                  className="min-h-[36px] rounded-lg border border-[#DCE3DE] bg-[#F8FAF8] px-2.5 py-1 text-xs font-medium text-[#2F3D37] focus-visible:outline-2 focus-visible:outline-[#F2B134] dark:border-[#293933] dark:bg-[#121C18] dark:text-[#D1DDD7]"
+                  className="min-h-[36px] rounded-lg border border-[#DCE3DE] bg-[#F8FAF8] px-2.5 py-1 text-xs font-medium text-[#2F3D37] disabled:cursor-not-allowed disabled:opacity-65 focus-visible:outline-2 focus-visible:outline-[#F2B134] dark:border-[#293933] dark:bg-[#121C18] dark:text-[#D1DDD7]"
                 >
                   <option value="">রেটিং দিন</option>
                   <option value="5">★★★★★ (৫)</option>

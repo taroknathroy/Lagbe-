@@ -9,7 +9,9 @@ interface AdSpaceBannerProps {
   dimensionsHint: string;
   ad: BannerAd | null;
   variant?: 'wide' | 'card';
+  isAdmin?: boolean;
   onBookSlot: (slotId: BannerSlotId) => void;
+  onContactAdmin?: () => void;
 }
 
 function formatContactHref(raw: string): { href: string; isExternal: boolean } {
@@ -30,7 +32,9 @@ export function AdSpaceBanner({
   dimensionsHint,
   ad,
   variant = 'card',
+  isAdmin = false,
   onBookSlot,
+  onContactAdmin,
 }: AdSpaceBannerProps) {
   const [imgError, setImgError] = useState(false);
 
@@ -60,14 +64,24 @@ export function AdSpaceBanner({
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => onBookSlot(slotId)}
-          className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#0F5C4D] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#0B4A3E] whitespace-nowrap dark:bg-[#4FC3A1] dark:text-[#08241B] dark:hover:bg-[#64D0B0]"
-        >
-          <Plus className="h-4 w-4" />
-          এই স্পেসে বিজ্ঞাপন দিন
-        </button>
+        {isAdmin ? (
+          <button
+            type="button"
+            onClick={() => onBookSlot(slotId)}
+            className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#0F5C4D] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#0B4A3E] whitespace-nowrap dark:bg-[#4FC3A1] dark:text-[#08241B] dark:hover:bg-[#64D0B0]"
+          >
+            <Plus className="h-4 w-4" />
+            এই স্পেসে বিজ্ঞাপন দিন
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => onContactAdmin?.()}
+            className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[#0F5C4D]/40 bg-white px-4 py-2 text-sm font-semibold text-[#0F5C4D] transition-colors hover:bg-[#E5F2ED] whitespace-nowrap dark:border-[#4FC3A1]/40 dark:bg-[#111A16] dark:text-[#5FD1AF]"
+          >
+            বিজ্ঞাপনের জন্য যোগাযোগ
+          </button>
+        )}
       </div>
     );
   }
@@ -125,13 +139,15 @@ export function AdSpaceBanner({
               {isExternal ? <ExternalLink className="h-4 w-4" /> : <Phone className="h-4 w-4" />}
               {ad.ctaLabel || 'যোগাযোগ করুন'}
             </a>
-            <button
-              type="button"
-              onClick={() => onBookSlot(slotId)}
-              className="inline-flex min-h-[40px] items-center rounded-xl border border-[#D4DCD6] px-3 py-2 text-xs font-semibold text-[#4E5C56] transition-colors hover:bg-[#F1F5F2] whitespace-nowrap dark:border-[#2B3D36] dark:text-[#A4B5AE] dark:hover:bg-[#1E2C27]"
-            >
-              পরিবর্তন করুন
-            </button>
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => onBookSlot(slotId)}
+                className="inline-flex min-h-[40px] items-center rounded-xl border border-[#D4DCD6] px-3 py-2 text-xs font-semibold text-[#4E5C56] transition-colors hover:bg-[#F1F5F2] whitespace-nowrap dark:border-[#2B3D36] dark:text-[#A4B5AE] dark:hover:bg-[#1E2C27]"
+              >
+                পরিবর্তন করুন
+              </button>
+            )}
           </div>
         </div>
       </aside>
@@ -182,13 +198,15 @@ export function AdSpaceBanner({
             {isExternal ? <ExternalLink className="h-3.5 w-3.5" /> : <Phone className="h-3.5 w-3.5" />}
             {ad.ctaLabel || 'যোগাযোগ করুন'}
           </a>
-          <button
-            type="button"
-            onClick={() => onBookSlot(slotId)}
-            className="inline-flex min-h-[38px] items-center rounded-xl border border-[#D4DCD6] px-3 py-1.5 text-xs font-semibold text-[#4E5C56] transition-colors hover:bg-[#F1F5F2] whitespace-nowrap dark:border-[#2B3D36] dark:text-[#A4B5AE]"
-          >
-            বিজ্ঞাপন আপডেট
-          </button>
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => onBookSlot(slotId)}
+              className="inline-flex min-h-[38px] items-center rounded-xl border border-[#D4DCD6] px-3 py-1.5 text-xs font-semibold text-[#4E5C56] transition-colors hover:bg-[#F1F5F2] whitespace-nowrap dark:border-[#2B3D36] dark:text-[#A4B5AE]"
+            >
+              বিজ্ঞাপন আপডেট
+            </button>
+          )}
         </div>
       </div>
     </aside>

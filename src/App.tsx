@@ -1,9 +1,18 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  onAuthStateChanged,
+  signInWithPopup,
+  signOut,
+  type User,
+} from 'firebase/auth';
 import {
   ArrowRight,
   Eye,
   Flag,
   Handshake,
+  Loader2,
+  LogIn,
+  LogOut,
   Moon,
   Plus,
   RotateCcw,
@@ -11,17 +20,42 @@ import {
   Send,
   Share2,
   ShieldAlert,
+  ShieldCheck,
   SlidersHorizontal,
   Sun,
 } from 'lucide-react';
+import { auth, googleProvider } from './firebase';
+import {
+  adminClearReports,
+  adminSetListingStatus,
+  adminToggleVerify,
+  checkIsAdmin,
+  createListing,
+  deleteContactMessage,
+  deleteListing,
+  extractReadableFirestoreError,
+  fetchAllListingsAdmin,
+  fetchBanners,
+  fetchContactMessages,
+  fetchMyListings,
+  fetchPublicListings,
+  fetchUserListingFeedback,
+  removeBanner,
+  renewListing,
+  saveBanner,
+  seedDemoListingsAdmin,
+  submitContactMessage,
+  submitRatingAtomic,
+  submitReportAtomic,
+  type CreateListingInput,
+} from './services/firestoreService';
 import type {
   AdKind,
   BannerAd,
   BannerSlotId,
   CategoryId,
+  ContactMessageRecord,
   Listing,
-  RatingEntry,
-  ReportEntry,
   RoleMode,
   SortMode,
   ViewMode,
@@ -29,9 +63,7 @@ import type {
 import {
   BANGLADESH_GEO,
   CATEGORIES,
-  DAY_MS,
   assetUrl,
-  createSeedListings,
   toBnDigits,
 } from './data/bangladeshGeo';
 import { ListingCard } from './components/ListingCard';
@@ -45,33 +77,16 @@ import { ShareModal, type GitHubShareConfig } from './components/ShareModal';
 import { AboutUsPage, ContactPage, PrivacyPolicyPage } from './components/InfoPages';
 
 const STORAGE_KEYS = {
-  listings: 'lagbe_listings_v1',
-  ratings: 'lagbe_ratings_v1',
-  reports: 'lagbe_reports_v1',
   saved: 'lagbe_saved_v1',
-  banners: 'lagbe_banners_v1',
   github: 'lagbe_github_config_v1',
-  owner: 'lagbe_owner_id_v1',
   theme: 'lagbe_theme',
 };
 
-function createDefaultBanners(): Record<BannerSlotId, BannerAd | null> {
-  return {
-    'top-banner': {
-      slotId: 'top-banner',
-      title: 'ঢাকা ও চট্টগ্রামে নির্ভরযোগ্য বাসা বদল ও প্যাকিং সার্ভিস',
-      subtitle: 'প্রশিক্ষিত কর্মী ও কভার্ড ভ্যানসহ নিরাপদ শিফটিং — বুকিংয়ের আগে যাচাই করে নিন।',
-      ctaLabel: 'কল করুন',
-      contactOrUrl: '01700000099',
-      img: assetUrl('src/assets/images/bangladesh_pickup_van_1797182697929.jpg'),
-      days: 30,
-      created: Date.now(),
-      active: true,
-    },
-    'bottom-left': null,
-    'bottom-right': null,
-  };
-}
+const EMPTY_BANNERS: Record<BannerSlotId, BannerAd | null> = {
+  'top-banner': null,
+  'bottom-left': null,
+  'bottom-right': null,
+};
 
 const DIVISIONS = Object.keys(BANGLADESH_GEO);
 
@@ -107,18 +122,6 @@ const CATEGORY_SHOWCASE: Array<{
   },
 ];
 
-function getOrCreateOwnerId(): string {
-  try {
-    const existing = localStorage.getItem(STORAGE_KEYS.owner);
-    if (existing) return existing;
-    const created = `user-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
-    localStorage.setItem(STORAGE_KEYS.owner, created);
-    return created;
-  } catch {
-    return 'local-user';
-  }
-}
-
 function loadJson<T>(key: string, fallback: T): T {
   try {
     const raw = localStorage.getItem(key);
@@ -129,24 +132,35 @@ function loadJson<T>(key: string, fallback: T): T {
   }
 }
 
+function mergeListingsById(...groups: Listing[][]): Listing[] {
+  const map = new Map<string, Listing>();
+  for (const group of groups) {
+    for (const item of group) {
+      map.set(item.id, item);
+    }
+  }
+  return Array.from(map.values()).sort((a, b) => b.created - a.created);
+}
+
 export default function App() {
-  const [ownerId] = useState<string>(() => getOrCreateOwnerId());
-  const [listings, setListings] = useState<Listing[]>(() => {
-    const stored = loadJson<Listing[] | null>(STORAGE_KEYS.listings, null);
-    return stored && Array.isArray(stored) && stored.length > 0 ? stored : createSeedListings();
-  });
-  const [ratings, setRatings] = useState<RatingEntry[]>(() =>
-    loadJson<RatingEntry[]>(STORAGE_KEYS.ratings, [])
-  );
-  const [reports, setReports] = useState<ReportEntry[]>(() =>
-    loadJson<ReportEntry[]>(STORAGE_KEYS.reports, [])
-  );
+  const [authReady, setAuthReady] = useState(false);
+  const [user, setUser] = useState<User | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [authBusy, setAuthBusy] = useState(false);
+
+  const [listings, setListings] = useState<Listing[]>([]);
+  const [loadingListings, setLoadingListings] = useState(true);
+  const [submittingPost, setSubmittingPost] = useState(false);
+  const [seedingDemo, setSeedingDemo] = useState(false);
+
+  const [userRatingsMap, setUserRatingsMap] = useState<Record<string, number>>({});
+  const [userReportsMap, setUserReportsMap] = useState<Record<string, boolean>>({});
+  const [contactMessages, setContactMessages] = useState<ContactMessageRecord[]>([]);
+
   const [savedIds, setSavedIds] = useState<string[]>(() =>
     loadJson<string[]>(STORAGE_KEYS.saved, [])
   );
-  const [bannerAds, setBannerAds] = useState<Record<BannerSlotId, BannerAd | null>>(() =>
-    loadJson<Record<BannerSlotId, BannerAd | null>>(STORAGE_KEYS.banners, createDefaultBanners())
-  );
+  const [bannerAds, setBannerAds] = useState<Record<BannerSlotId, BannerAd | null>>(EMPTY_BANNERS);
   const [gitHubConfig, setGitHubConfig] = useState<GitHubShareConfig>(() =>
     loadJson<GitHubShareConfig>(STORAGE_KEYS.github, {
       repoUrl: '',
@@ -198,45 +212,23 @@ export default function App() {
   } | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEYS.listings, JSON.stringify(listings));
-    } catch {
-      // Ignore quota errors cleanly
-    }
-  }, [listings]);
+  const showToast = useCallback((msg: string) => {
+    setToastMsg(msg);
+  }, []);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEYS.ratings, JSON.stringify(ratings));
-    } catch {
-      // Ignore
-    }
-  }, [ratings]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEYS.reports, JSON.stringify(reports));
-    } catch {
-      // Ignore
-    }
-  }, [reports]);
+    if (!toastMsg) return;
+    const timer = setTimeout(() => setToastMsg(null), 3200);
+    return () => clearTimeout(timer);
+  }, [toastMsg]);
 
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEYS.saved, JSON.stringify(savedIds));
     } catch {
-      // Ignore
+      // Ignore quota errors
     }
   }, [savedIds]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEYS.banners, JSON.stringify(bannerAds));
-    } catch {
-      // Ignore
-    }
-  }, [bannerAds]);
 
   useEffect(() => {
     try {
@@ -246,15 +238,118 @@ export default function App() {
     }
   }, [gitHubConfig]);
 
-  const showToast = (msg: string) => {
-    setToastMsg(msg);
-  };
-
+  // Initial public feed & banners load
   useEffect(() => {
-    if (!toastMsg) return;
-    const timer = setTimeout(() => setToastMsg(null), 2800);
-    return () => clearTimeout(timer);
-  }, [toastMsg]);
+    let active = true;
+    async function loadPublic() {
+      setLoadingListings(true);
+      try {
+        const [publicRows, remoteBanners] = await Promise.all([
+          fetchPublicListings(),
+          fetchBanners(),
+        ]);
+        if (!active) return;
+        setListings((prev) => mergeListingsById(publicRows, prev));
+        setBannerAds(remoteBanners);
+      } catch (error) {
+        if (!active) return;
+        showToast(extractReadableFirestoreError(error));
+      } finally {
+        if (active) setLoadingListings(false);
+      }
+    }
+    void loadPublic();
+    return () => {
+      active = false;
+    };
+  }, [showToast]);
+
+  // Auth listener & role-scoped Firestore hydration
+  useEffect(() => {
+    let active = true;
+    const unsub = onAuthStateChanged(auth, async (nextUser) => {
+      if (!active) return;
+      setUser(nextUser);
+      setUserRatingsMap({});
+      setUserReportsMap({});
+
+      if (!nextUser) {
+        setIsAdmin(false);
+        setContactMessages([]);
+        setAuthReady(true);
+        setView((prev) => (prev === 'admin' || prev === 'mine' ? 'feed' : prev));
+        try {
+          const publicRows = await fetchPublicListings();
+          if (active) setListings(publicRows);
+        } catch {
+          // Keep current list on transient offline state
+        }
+        return;
+      }
+
+      try {
+        const adminFlag = await checkIsAdmin(nextUser);
+        if (!active) return;
+        setIsAdmin(adminFlag);
+
+        if (adminFlag) {
+          const [allRows, inbox] = await Promise.all([
+            fetchAllListingsAdmin(),
+            fetchContactMessages(),
+          ]);
+          if (!active) return;
+          setListings(allRows);
+          setContactMessages(inbox);
+        } else {
+          const [publicRows, mineRows] = await Promise.all([
+            fetchPublicListings(),
+            fetchMyListings(nextUser.uid),
+          ]);
+          if (!active) return;
+          setListings(mergeListingsById(publicRows, mineRows));
+          setContactMessages([]);
+        }
+      } catch (error) {
+        if (active) showToast(extractReadableFirestoreError(error));
+      } finally {
+        if (active) setAuthReady(true);
+      }
+    });
+
+    return () => {
+      active = false;
+      unsub();
+    };
+  }, [showToast]);
+
+  // Hydrate per-user rating & report state when opening a listing detail modal
+  useEffect(() => {
+    if (!detailListingId || !user) return;
+    const target = listings.find((l) => l.id === detailListingId);
+    if (!target || target.owner === user.uid) return;
+
+    let active = true;
+    fetchUserListingFeedback(detailListingId, user.uid)
+      .then((feedback) => {
+        if (!active) return;
+        if (feedback.userRating !== null) {
+          setUserRatingsMap((prev) => ({
+            ...prev,
+            [detailListingId]: feedback.userRating as number,
+          }));
+        }
+        if (feedback.hasReported) {
+          setUserReportsMap((prev) => ({ ...prev, [detailListingId]: true }));
+        }
+      })
+      .catch(() => {
+        // Non-blocking feedback lookup
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [detailListingId, user, listings]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -272,6 +367,37 @@ export default function App() {
     window.history.replaceState({}, '', url.toString());
   }, [view, detailListingId]);
 
+  const handleSignIn = async () => {
+    setAuthBusy(true);
+    try {
+      await signInWithPopup(auth, googleProvider);
+      showToast('সফলভাবে Google অ্যাকাউন্টে লগইন হয়েছে');
+    } catch (error) {
+      const code = (error as { code?: string })?.code ?? '';
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        showToast('লগইন বাতিল করা হয়েছে');
+      } else if (code === 'auth/unauthorized-domain') {
+        showToast('এই ডোমেইনটি Firebase Authorized Domains-এ যুক্ত করতে হবে');
+      } else {
+        showToast('লগইন করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।');
+      }
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    setAuthBusy(true);
+    try {
+      await signOut(auth);
+      showToast('সফলভাবে লগআউট হয়েছে');
+    } catch {
+      showToast('লগআউট করতে সমস্যা হয়েছে');
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
   const toggleTheme = () => {
     const next = !isDark;
     setIsDark(next);
@@ -283,26 +409,30 @@ export default function App() {
     }
   };
 
-  const getReportCount = (id: string) => reports.filter((r) => r.adId === id).length;
-
-  const hasReported = (id: string) => reports.some((r) => r.adId === id);
-
-  const getRatingInfo = (id: string) => {
-    const entries = ratings.filter((r) => r.adId === id);
-    if (entries.length === 0) return null;
-    const sum = entries.reduce((acc, r) => acc + r.stars, 0);
-    return { avg: sum / entries.length, count: entries.length };
+  const getReportCount = (itemOrId: Listing | string) => {
+    const item = typeof itemOrId === 'string' ? listings.find((l) => l.id === itemOrId) : itemOrId;
+    return item?.reportCount ?? 0;
   };
 
-  const getUserRating = (id: string) => {
-    const entry = ratings.find((r) => r.adId === id);
-    return entry ? entry.stars : null;
+  const hasReported = (id: string) => Boolean(userReportsMap[id]);
+
+  const getRatingInfo = (item: Listing) => {
+    const count = item.ratingCount ?? 0;
+    if (count <= 0) return null;
+    const sum = item.ratingSum ?? 0;
+    return { avg: sum / count, count };
   };
+
+  const getUserRating = (id: string) =>
+    Object.prototype.hasOwnProperty.call(userRatingsMap, id) ? userRatingsMap[id] : null;
+
+  const currentUid = user?.uid ?? null;
 
   const isVisibleInPublicFeed = (item: Listing) => {
-    const isMine = item.owner === ownerId;
-    if (item.expires < Date.now() && !isMine && view !== 'admin') return false;
-    if (getReportCount(item.id) >= 3 && !isMine && view !== 'admin') return false;
+    const isMine = currentUid !== null && item.owner === currentUid;
+    if (item.expires < Date.now() && !isMine && !isAdmin) return false;
+    if (item.status === 'hidden' && !isMine && !isAdmin) return false;
+    if ((item.reportCount ?? 0) >= 3 && !isMine && !isAdmin) return false;
     return true;
   };
 
@@ -316,7 +446,7 @@ export default function App() {
 
     listings.forEach((item) => {
       if (view === 'mine') {
-        if (item.owner !== ownerId) return;
+        if (!currentUid || item.owner !== currentUid) return;
       } else if (view === 'saved') {
         if (!savedIds.includes(item.id)) return;
       } else {
@@ -327,7 +457,7 @@ export default function App() {
     });
 
     return counts;
-  }, [listings, view, wantKind, ownerId, savedIds, reports]);
+  }, [listings, view, wantKind, currentUid, isAdmin, savedIds]);
 
   const filteredListings = useMemo(() => {
     const q = searchText.trim().toLowerCase();
@@ -335,7 +465,7 @@ export default function App() {
 
     const list = listings.filter((item) => {
       if (view === 'mine') {
-        if (item.owner !== ownerId) return false;
+        if (!currentUid || item.owner !== currentUid) return false;
       } else if (view === 'saved') {
         if (!savedIds.includes(item.id)) return false;
       } else {
@@ -361,8 +491,8 @@ export default function App() {
     return [...list].sort((a, b) => {
       if (sortMode === 'low') return a.price - b.price;
       if (sortMode === 'rate') {
-        const ra = getRatingInfo(a.id)?.avg ?? 0;
-        const rb = getRatingInfo(b.id)?.avg ?? 0;
+        const ra = getRatingInfo(a)?.avg ?? 0;
+        const rb = getRatingInfo(b)?.avg ?? 0;
         return rb - ra;
       }
       return b.created - a.created;
@@ -377,10 +507,9 @@ export default function App() {
     areaQuery,
     searchText,
     sortMode,
-    ownerId,
+    currentUid,
+    isAdmin,
     savedIds,
-    ratings,
-    reports,
   ]);
 
   const activeFiltersCount = [
@@ -414,56 +543,175 @@ export default function App() {
     }
   };
 
-  const handlePostAd = (newAd: Listing) => {
-    setListings((prev) => [newAd, ...prev]);
+  const handleCreateListing = async (input: CreateListingInput): Promise<Listing | null> => {
+    if (!user) {
+      showToast('বিজ্ঞাপন দিতে প্রথমে Google অ্যাকাউন্টে লগইন করুন');
+      return null;
+    }
+    setSubmittingPost(true);
+    try {
+      const created = await createListing(input, user);
+      setListings((prev) => [created, ...prev]);
+      showToast('আপনার বিজ্ঞাপনটি সফলভাবে প্রকাশিত হয়েছে');
+      return created;
+    } catch (error) {
+      showToast(extractReadableFirestoreError(error));
+      return null;
+    } finally {
+      setSubmittingPost(false);
+    }
+  };
+
+  const handlePostAdModalSubmit = async (input: CreateListingInput): Promise<boolean> => {
+    const created = await handleCreateListing(input);
+    if (!created) return false;
     setIsPostOpen(false);
+    setPostPreset(null);
     setView('feed');
-    setRole(newAd.kind === 'offer' ? 'seek' : 'give');
+    setRole(created.kind === 'offer' ? 'seek' : 'give');
     setSelectedCat('');
-    showToast('আপনার বিজ্ঞাপনটি সফলভাবে প্রকাশিত হয়েছে');
+    return true;
   };
 
-  const handleRate = (adId: string, stars: number) => {
-    setRatings((prev) => {
-      const others = prev.filter((r) => r.adId !== adId);
-      return [...others, { adId, stars, created: Date.now() }];
-    });
-    showToast(`${toBnDigits(stars)} স্টার রেটিং দেওয়া হয়েছে`);
+  const handleRate = async (adId: string, stars: number) => {
+    if (!user) {
+      showToast('রেটিং দিতে প্রথমে Google অ্যাকাউন্ট দিয়ে লগইন করুন');
+      return;
+    }
+    try {
+      const { ratingSum, ratingCount } = await submitRatingAtomic(adId, user.uid, stars);
+      setUserRatingsMap((prev) => ({ ...prev, [adId]: stars }));
+      setListings((prev) =>
+        prev.map((item) =>
+          item.id === adId ? { ...item, ratingSum, ratingCount } : item
+        )
+      );
+      showToast(`${toBnDigits(stars)} স্টার রেটিং দেওয়া হয়েছে`);
+    } catch (error) {
+      showToast(extractReadableFirestoreError(error));
+    }
   };
 
-  const handleReport = (adId: string) => {
+  const handleReport = async (adId: string) => {
+    if (!user) {
+      showToast('রিপোর্ট করতে প্রথমে Google অ্যাকাউন্ট দিয়ে লগইন করুন');
+      return;
+    }
     if (hasReported(adId)) return;
-    setReports((prev) => [...prev, { adId, created: Date.now() }]);
-    showToast('রিপোর্ট জমা হয়েছে। ধন্যবাদ।');
+    try {
+      const { reportCount, status } = await submitReportAtomic(adId, user.uid);
+      setUserReportsMap((prev) => ({ ...prev, [adId]: true }));
+      setListings((prev) =>
+        prev.map((item) =>
+          item.id === adId ? { ...item, reportCount, status } : item
+        )
+      );
+      showToast(
+        status === 'hidden'
+          ? 'রিপোর্ট জমা হয়েছে। ৩টি রিপোর্ট পূর্ণ হওয়ায় বিজ্ঞাপনটি লুকানো হয়েছে।'
+          : 'রিপোর্ট জমা হয়েছে। ধন্যবাদ।'
+      );
+    } catch (error) {
+      showToast(extractReadableFirestoreError(error));
+    }
   };
 
-  const handleRenew = (adId: string) => {
-    setListings((prev) =>
-      prev.map((item) =>
-        item.id === adId ? { ...item, expires: Date.now() + 30 * DAY_MS } : item
-      )
-    );
-    showToast('বিজ্ঞাপনের মেয়াদ আরও ৩০ দিন বাড়ানো হয়েছে');
+  const handleRenew = async (adId: string) => {
+    if (!user) {
+      showToast('নবায়ন করতে লগইন করুন');
+      return;
+    }
+    try {
+      const expires = await renewListing(adId);
+      setListings((prev) =>
+        prev.map((item) => (item.id === adId ? { ...item, expires } : item))
+      );
+      showToast('বিজ্ঞাপনের মেয়াদ আরও ৩০ দিন বাড়ানো হয়েছে');
+    } catch (error) {
+      showToast(extractReadableFirestoreError(error));
+    }
   };
 
-  const handleDelete = (adId: string) => {
-    setListings((prev) => prev.filter((item) => item.id !== adId));
-    if (detailListingId === adId) setDetailListingId(null);
-    showToast('বিজ্ঞাপনটি মুছে ফেলা হয়েছে');
+  const handleDelete = async (adId: string) => {
+    if (!user) {
+      showToast('মুছতে লগইন করুন');
+      return;
+    }
+    try {
+      await deleteListing(adId);
+      setListings((prev) => prev.filter((item) => item.id !== adId));
+      if (detailListingId === adId) setDetailListingId(null);
+      showToast('বিজ্ঞাপনটি মুছে ফেলা হয়েছে');
+    } catch (error) {
+      showToast(extractReadableFirestoreError(error));
+    }
   };
 
-  const handleToggleVerify = (adId: string) => {
-    setListings((prev) =>
-      prev.map((item) =>
-        item.id === adId ? { ...item, verified: !item.verified } : item
-      )
-    );
-    showToast('ভেরিফিকেশন স্ট্যাটাস আপডেট হয়েছে');
+  const handleToggleVerify = async (adId: string) => {
+    if (!isAdmin) return;
+    const target = listings.find((l) => l.id === adId);
+    if (!target) return;
+    const nextVerified = !target.verified;
+    try {
+      await adminToggleVerify(adId, nextVerified);
+      setListings((prev) =>
+        prev.map((item) =>
+          item.id === adId ? { ...item, verified: nextVerified } : item
+        )
+      );
+      showToast('ভেরিফিকেশন স্ট্যাটাস আপডেট হয়েছে');
+    } catch (error) {
+      showToast(extractReadableFirestoreError(error));
+    }
   };
 
-  const handleClearReports = (adId: string) => {
-    setReports((prev) => prev.filter((r) => r.adId !== adId));
-    showToast('রিপোর্টগুলো পরিষ্কার করা হয়েছে');
+  const handleToggleHide = async (adId: string, nextStatus: 'active' | 'hidden') => {
+    if (!isAdmin) return;
+    try {
+      await adminSetListingStatus(adId, nextStatus);
+      setListings((prev) =>
+        prev.map((item) =>
+          item.id === adId ? { ...item, status: nextStatus } : item
+        )
+      );
+      showToast(nextStatus === 'hidden' ? 'বিজ্ঞাপনটি লুকানো হয়েছে' : 'বিজ্ঞাপনটি পুনরায় দেখানো হচ্ছে');
+    } catch (error) {
+      showToast(extractReadableFirestoreError(error));
+    }
+  };
+
+  const handleClearReports = async (adId: string) => {
+    if (!isAdmin) return;
+    try {
+      await adminClearReports(adId);
+      setUserReportsMap((prev) => {
+        const next = { ...prev };
+        delete next[adId];
+        return next;
+      });
+      setListings((prev) =>
+        prev.map((item) =>
+          item.id === adId ? { ...item, reportCount: 0, status: 'active' } : item
+        )
+      );
+      showToast('রিপোর্টগুলো পরিষ্কার করে বিজ্ঞাপনটি সচল করা হয়েছে');
+    } catch (error) {
+      showToast(extractReadableFirestoreError(error));
+    }
+  };
+
+  const handleSeedDemo = async () => {
+    if (!isAdmin || !user) return;
+    setSeedingDemo(true);
+    try {
+      const seeded = await seedDemoListingsAdmin(user);
+      setListings((prev) => mergeListingsById(seeded, prev));
+      showToast('১০টি নমুনা বিজ্ঞাপন ডাটাবেজে যোগ করা হয়েছে');
+    } catch (error) {
+      showToast(extractReadableFirestoreError(error));
+    } finally {
+      setSeedingDemo(false);
+    }
   };
 
   const handleToggleSave = (adId: string) => {
@@ -475,35 +723,73 @@ export default function App() {
     });
   };
 
-  const handleResetDemoData = () => {
-    setListings(createSeedListings());
-    setRatings([]);
-    setReports([]);
-    setSavedIds([]);
-    setBannerAds(createDefaultBanners());
-    resetFilters();
-    setView('feed');
-    showToast('নমুনা বিজ্ঞাপনগুলো পুনরায় লোড করা হয়েছে');
+  const handleSaveBanner = async (banner: BannerAd) => {
+    if (!isAdmin) {
+      showToast('শুধুমাত্র অ্যাডমিন ব্যানার বিজ্ঞাপন পরিবর্তন করতে পারবেন');
+      return;
+    }
+    try {
+      const saved = await saveBanner(banner);
+      setBannerAds((prev) => ({ ...prev, [saved.slotId]: saved }));
+      setActiveAdSlot(null);
+      showToast('বিজ্ঞাপন স্পেস আপডেট হয়েছে');
+    } catch (error) {
+      showToast(extractReadableFirestoreError(error));
+    }
   };
 
-  const handleSaveBanner = (banner: BannerAd) => {
-    setBannerAds((prev) => ({ ...prev, [banner.slotId]: banner }));
-    setActiveAdSlot(null);
-    showToast('বিজ্ঞাপন স্পেস আপডেট হয়েছে');
+  const handleToggleBannerActive = async (slotId: BannerSlotId) => {
+    if (!isAdmin) return;
+    const current = bannerAds[slotId];
+    if (!current) return;
+    try {
+      const updated = await saveBanner({ ...current, active: !current.active });
+      setBannerAds((prev) => ({ ...prev, [slotId]: updated }));
+      showToast('ব্যানার স্ট্যাটাস পরিবর্তন হয়েছে');
+    } catch (error) {
+      showToast(extractReadableFirestoreError(error));
+    }
   };
 
-  const handleToggleBannerActive = (slotId: BannerSlotId) => {
-    setBannerAds((prev) => {
-      const current = prev[slotId];
-      if (!current) return prev;
-      return { ...prev, [slotId]: { ...current, active: !current.active } };
-    });
-    showToast('ব্যানার স্ট্যাটাস পরিবর্তন হয়েছে');
+  const handleRemoveBanner = async (slotId: BannerSlotId) => {
+    if (!isAdmin) return;
+    try {
+      await removeBanner(slotId);
+      setBannerAds((prev) => ({ ...prev, [slotId]: null }));
+      showToast('বিজ্ঞাপন স্পেসটি খালি করা হয়েছে');
+    } catch (error) {
+      showToast(extractReadableFirestoreError(error));
+    }
   };
 
-  const handleRemoveBanner = (slotId: BannerSlotId) => {
-    setBannerAds((prev) => ({ ...prev, [slotId]: null }));
-    showToast('বিজ্ঞাপন স্পেসটি খালি করা হয়েছে');
+  const handleSendContactMessage = async (payload: {
+    name: string;
+    contact: string;
+    subject: string;
+    message: string;
+  }): Promise<boolean> => {
+    try {
+      await submitContactMessage(payload);
+      if (isAdmin) {
+        const refreshed = await fetchContactMessages();
+        setContactMessages(refreshed);
+      }
+      return true;
+    } catch (error) {
+      showToast(extractReadableFirestoreError(error));
+      return false;
+    }
+  };
+
+  const handleDeleteContactMessage = async (id: string) => {
+    if (!isAdmin) return;
+    try {
+      await deleteContactMessage(id);
+      setContactMessages((prev) => prev.filter((m) => m.id !== id));
+      showToast('বার্তাটি মুছে ফেলা হয়েছে');
+    } catch (error) {
+      showToast(extractReadableFirestoreError(error));
+    }
   };
 
   const openListingShare = (listing: Listing) => {
@@ -532,6 +818,10 @@ export default function App() {
   const availableDistricts = selectedDiv ? BANGLADESH_GEO[selectedDiv] ?? [] : [];
 
   const navigateToView = (nextView: ViewMode) => {
+    if (nextView === 'admin' && !isAdmin) {
+      showToast('অ্যাডমিন প্যানেল শুধুমাত্র নির্ধারিত অ্যাডমিনের জন্য সংরক্ষিত');
+      return;
+    }
     setView(nextView);
     if (typeof window !== 'undefined') {
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -560,7 +850,9 @@ export default function App() {
                     ? 'যারা ভাড়া, ভ্যান বা টিউশন দিচ্ছেন'
                     : 'যারা ভাড়া, ভ্যান বা টিউটর খুঁজছেন';
 
-  const myAdsCount = listings.filter((l) => l.owner === ownerId).length;
+  const myAdsCount = currentUid
+    ? listings.filter((l) => l.owner === currentUid).length
+    : 0;
 
   return (
     <div className="relative min-h-screen bg-[#F6F7F3] text-[#17211E] dark:bg-[#0F1613] dark:text-[#EAF1ED]">
@@ -643,17 +935,19 @@ export default function App() {
             >
               সেভ করা ({toBnDigits(savedIds.length)})
             </button>
-            <button
-              type="button"
-              onClick={() => setView(view === 'admin' ? 'feed' : 'admin')}
-              className={`py-1 transition-colors whitespace-nowrap shrink-0 hover:text-[#17211E] dark:hover:text-[#EAF1ED] ${
-                view === 'admin'
-                  ? 'border-b-2 border-[#0F5C4D] font-semibold text-[#0F5C4D] dark:border-[#5FD1AF] dark:text-[#5FD1AF]'
-                  : ''
-              }`}
-            >
-              অ্যাডমিন
-            </button>
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => setView(view === 'admin' ? 'feed' : 'admin')}
+                className={`py-1 transition-colors whitespace-nowrap shrink-0 hover:text-[#17211E] dark:hover:text-[#EAF1ED] ${
+                  view === 'admin'
+                    ? 'border-b-2 border-[#0F5C4D] font-semibold text-[#0F5C4D] dark:border-[#5FD1AF] dark:text-[#5FD1AF]'
+                    : ''
+                }`}
+              >
+                অ্যাডমিন
+              </button>
+            )}
           </nav>
 
           {/* Zone 3: 1 primary CTA */}
@@ -754,6 +1048,55 @@ export default function App() {
                 </span>
               </button>
             </div>
+
+            {/* Account Sign-in Strip */}
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#E2E9E4] pt-4 dark:border-[#25342E]">
+              {!authReady ? (
+                <span className="inline-flex items-center gap-2 text-xs text-[#54635D] dark:text-[#98ABA4]">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  অ্যাকাউন্ট যাচাই হচ্ছে...
+                </span>
+              ) : user ? (
+                <div className="flex flex-wrap items-center gap-2 text-xs text-[#3F4E48] dark:text-[#B8C7C0]">
+                  <span className="font-semibold text-[#17211E] dark:text-[#EAF1ED]">
+                    {user.displayName || user.email}
+                  </span>
+                  {isAdmin && (
+                    <span className="inline-flex items-center gap-1 font-semibold text-[#0F5C4D] dark:text-[#5FD1AF]">
+                      · <ShieldCheck className="h-3.5 w-3.5" /> অ্যাডমিন
+                    </span>
+                  )}
+                </div>
+              ) : (
+                <p className="text-xs text-[#54635D] dark:text-[#98ABA4]">
+                  বিজ্ঞাপন দেখা সবার জন্য উন্মুক্ত। পোস্ট, রেটিং বা রিপোর্ট করতে লগইন করুন।
+                </p>
+              )}
+
+              {authReady && (
+                user ? (
+                  <button
+                    type="button"
+                    disabled={authBusy}
+                    onClick={handleSignOut}
+                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-[#D4DCD6] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#17211E] transition-colors hover:bg-[#F1F5F2] disabled:opacity-50 whitespace-nowrap dark:border-[#2B3D36] dark:bg-[#111A16] dark:text-[#EAF1ED]"
+                  >
+                    <LogOut className="h-3.5 w-3.5" />
+                    লগআউট
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={authBusy}
+                    onClick={handleSignIn}
+                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-[#0F5C4D] px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#0B4A3E] disabled:opacity-50 whitespace-nowrap dark:bg-[#4FC3A1] dark:text-[#08241B]"
+                  >
+                    <LogIn className="h-3.5 w-3.5" />
+                    {authBusy ? 'লগইন হচ্ছে...' : 'Google দিয়ে লগইন'}
+                  </button>
+                )
+              )}
+            </div>
           </div>
 
           {/* Right Column: 2x2 Visual Category Mosaic */}
@@ -785,14 +1128,14 @@ export default function App() {
         </section>
         )}
 
-        {/* Mobile Secondary Nav (since top nav hides below md for single-row cleanliness) */}
-        <div className="no-scrollbar mb-5 flex items-center gap-2 overflow-x-auto pb-1 md:hidden">
+        {/* Mobile Secondary Nav */}
+        <div className="no-scrollbar mb-5 flex items-center gap-2 overflow-x-auto pb-1 pt-3 md:hidden">
           {[
             { id: 'feed' as ViewMode, label: 'সব বিজ্ঞাপন' },
             { id: 'form' as ViewMode, label: 'ওয়েব ফর্ম' },
             { id: 'mine' as ViewMode, label: `আমার বিজ্ঞাপন (${toBnDigits(myAdsCount)})` },
             { id: 'saved' as ViewMode, label: `সেভ করা (${toBnDigits(savedIds.length)})` },
-            { id: 'admin' as ViewMode, label: 'অ্যাডমিন' },
+            ...(isAdmin ? [{ id: 'admin' as ViewMode, label: 'অ্যাডমিন' }] : []),
           ].map((tab) => (
             <button
               key={tab.id}
@@ -809,7 +1152,7 @@ export default function App() {
           ))}
         </div>
 
-        {/* Search & Filter Workbench (hidden on standalone pages for clean focus) */}
+        {/* Search & Filter Workbench */}
         {!isStandalonePage && (
         <section
           id="board"
@@ -968,7 +1311,7 @@ export default function App() {
         </section>
         )}
 
-        {/* Top Banner Ad Space (shown on main feed) */}
+        {/* Top Banner Ad Space */}
         {view === 'feed' && (
           <div className="mt-6">
             <AdSpaceBanner
@@ -977,7 +1320,9 @@ export default function App() {
               dimensionsHint="ওয়াইড ব্যানার · ১২০×৭০ বা ৯৬০×২৪০"
               ad={bannerAds['top-banner']}
               variant="wide"
+              isAdmin={isAdmin}
               onBookSlot={(slot) => setActiveAdSlot(slot)}
+              onContactAdmin={() => navigateToView('contact')}
             />
           </div>
         )}
@@ -997,7 +1342,9 @@ export default function App() {
                       ? 'ব্যবহারকারীর তথ্য সুরক্ষা ও বিজ্ঞাপন সংক্রান্ত নীতিমালা'
                       : view === 'contact'
                         ? 'যেকোনো প্রশ্ন, পরামর্শ বা বিজ্ঞাপন স্পেস বুকিংয়ের জন্য যোগাযোগ করুন'
-                        : `মোট ${toBnDigits(filteredListings.length)}টি বিজ্ঞাপন পাওয়া গেছে`}
+                        : loadingListings
+                          ? 'বিজ্ঞাপন লোড হচ্ছে...'
+                          : `মোট ${toBnDigits(filteredListings.length)}টি বিজ্ঞাপন পাওয়া গেছে`}
             </p>
           </div>
 
@@ -1034,18 +1381,18 @@ export default function App() {
         ) : view === 'privacy' ? (
           <PrivacyPolicyPage onNavigateView={navigateToView} />
         ) : view === 'contact' ? (
-          <ContactPage onNavigateView={navigateToView} onToast={showToast} />
+          <ContactPage
+            onNavigateView={navigateToView}
+            onToast={showToast}
+            onSendContactMessage={handleSendContactMessage}
+          />
         ) : view === 'form' ? (
           <StandaloneWebForm
             initialKind={role === 'seek' ? 'req' : 'offer'}
-            ownerId={ownerId}
-            onSubmitListing={(newAd) => {
-              setListings((prev) => [newAd, ...prev]);
-              showToast('আপনার বিজ্ঞাপনটি সফলভাবে প্রকাশিত হয়েছে');
-            }}
-            onViewFeed={() => {
-              navigateToView('feed');
-            }}
+            isSignedIn={Boolean(user)}
+            onRequireSignIn={handleSignIn}
+            onSubmitListing={handleCreateListing}
+            onViewFeed={() => navigateToView('feed')}
             onShareForm={() =>
               setSharePayload({
                 title: 'লাগবে – বিজ্ঞাপন জমা দেওয়ার ওয়েব ফর্ম',
@@ -1055,18 +1402,48 @@ export default function App() {
             }
             onToast={showToast}
           />
-        ) : view === 'admin' ? (
+        ) : view === 'admin' && isAdmin ? (
           <AdminPanel
             listings={listings}
             bannerAds={bannerAds}
+            contactMessages={contactMessages}
+            seeding={seedingDemo}
             getReportCount={getReportCount}
             onToggleVerify={handleToggleVerify}
+            onToggleHide={handleToggleHide}
             onClearReports={handleClearReports}
             onDelete={handleDelete}
+            onDeleteMessage={handleDeleteContactMessage}
+            onSeedDemo={handleSeedDemo}
             onEditBanner={(slot) => setActiveAdSlot(slot)}
             onToggleBannerActive={handleToggleBannerActive}
             onRemoveBanner={handleRemoveBanner}
           />
+        ) : view === 'mine' && !user ? (
+          <div className="rounded-2xl border border-dashed border-[#CBD5CE] bg-white/75 px-6 py-14 text-center dark:border-[#2A3B34] dark:bg-[#16211D]/65">
+            <h3 className="text-lg font-semibold text-[#17211E] dark:text-[#EAF1ED]">
+              আপনার বিজ্ঞাপন দেখতে লগইন করুন
+            </h3>
+            <p className="mx-auto mt-1.5 max-w-md text-sm text-[#54635D] dark:text-[#98ABA4]">
+              Google অ্যাকাউন্ট দিয়ে লগইন করলে শুধু আপনিই আপনার দেওয়া বিজ্ঞাপন নবায়ন বা মুছতে পারবেন।
+            </p>
+            <button
+              type="button"
+              onClick={handleSignIn}
+              disabled={authBusy}
+              className="mt-5 inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#0F5C4D] px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#0B4A3E] dark:bg-[#4FC3A1] dark:text-[#08241B]"
+            >
+              <LogIn className="h-4 w-4" />
+              Google দিয়ে লগইন
+            </button>
+          </div>
+        ) : loadingListings ? (
+          <div className="flex flex-col items-center justify-center rounded-2xl border border-[#DCE3DE] bg-white/75 px-6 py-16 text-center dark:border-[#25342E] dark:bg-[#16211D]/65">
+            <Loader2 className="h-7 w-7 animate-spin text-[#0F5C4D] dark:text-[#5FD1AF]" />
+            <p className="mt-3 text-sm font-medium text-[#54635D] dark:text-[#98ABA4]">
+              ডাটাবেজ থেকে সর্বশেষ বিজ্ঞাপন লোড হচ্ছে...
+            </p>
+          </div>
         ) : filteredListings.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-[#CBD5CE] bg-white/70 px-6 py-14 text-center dark:border-[#2A3B34] dark:bg-[#16211D]/60">
             <h3 className="text-lg font-semibold text-[#17211E] dark:text-[#EAF1ED]">
@@ -1077,7 +1454,7 @@ export default function App() {
                 ? 'আপনি এখনো কোনো বিজ্ঞাপন প্রকাশ করেননি। উপরের বাটন থেকে আপনার প্রথম বিজ্ঞাপনটি দিন।'
                 : view === 'saved'
                   ? 'আপনি এখনো কোনো বিজ্ঞাপন সেভ করেননি। পছন্দের বিজ্ঞাপনের বুকমার্ক আইকনে চাপ দিন।'
-                  : 'অন্য ক্যাটেগরি বা এলাকা বেছে দেখুন, অথবা নিজেই একটি নতুন বিজ্ঞাপন যোগ করুন।'}
+                  : 'অন্য ক্যাটেগরি বা এলাকা বেছে দেখুন, অথবা নিজেই প্রথম বিজ্ঞাপনটি যোগ করুন।'}
             </p>
             <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
               {activeFiltersCount > 0 && (
@@ -1096,6 +1473,16 @@ export default function App() {
               >
                 + নতুন বিজ্ঞাপন দিন
               </button>
+              {isAdmin && listings.length === 0 && (
+                <button
+                  type="button"
+                  disabled={seedingDemo}
+                  onClick={handleSeedDemo}
+                  className="min-h-[42px] rounded-xl border border-[#0F5C4D]/40 bg-[#E5F2ED] px-5 py-2 text-sm font-semibold text-[#0F5C4D] transition-colors hover:bg-[#D4EAE1] disabled:opacity-50 dark:border-[#4FC3A1]/40 dark:bg-[#173128] dark:text-[#5FD1AF]"
+                >
+                  {seedingDemo ? 'নমুনা যোগ হচ্ছে...' : 'অ্যাডমিন: নমুনা বিজ্ঞাপন যোগ করুন'}
+                </button>
+              )}
             </div>
           </div>
         ) : (
@@ -1104,11 +1491,13 @@ export default function App() {
               <ListingCard
                 key={item.id}
                 listing={item}
-                isMine={item.owner === ownerId}
+                isMine={currentUid !== null && item.owner === currentUid}
+                isAdmin={isAdmin}
                 isSaved={savedIds.includes(item.id)}
                 role={role}
-                ratingInfo={getRatingInfo(item.id)}
-                reportCount={getReportCount(item.id)}
+                ratingInfo={getRatingInfo(item)}
+                userRating={getUserRating(item.id)}
+                reportCount={getReportCount(item)}
                 hasReported={hasReported(item.id)}
                 onOpenDetail={(l) => setDetailListingId(l.id)}
                 onShare={openListingShare}
@@ -1123,7 +1512,7 @@ export default function App() {
           </div>
         )}
 
-        {/* Dual Featured Ad Spaces (shown on directory feed) */}
+        {/* Dual Featured Ad Spaces */}
         {view === 'feed' && (
           <section aria-label="ফিচার্ড বিজ্ঞাপন স্পেস" className="mt-12">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
@@ -1135,13 +1524,23 @@ export default function App() {
                   ব্যবসা বা সেবার বিশেষ প্রচারণার জন্য নির্ধারিত স্লট
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setActiveAdSlot('bottom-left')}
-                className="text-xs font-semibold text-[#0F5C4D] underline-offset-2 hover:underline dark:text-[#5FD1AF]"
-              >
-                ব্যানার বিজ্ঞাপন দিন
-              </button>
+              {isAdmin ? (
+                <button
+                  type="button"
+                  onClick={() => setActiveAdSlot('bottom-left')}
+                  className="text-xs font-semibold text-[#0F5C4D] underline-offset-2 hover:underline dark:text-[#5FD1AF]"
+                >
+                  ব্যানার বিজ্ঞাপন পরিচালনা
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => navigateToView('contact')}
+                  className="text-xs font-semibold text-[#0F5C4D] underline-offset-2 hover:underline dark:text-[#5FD1AF]"
+                >
+                  স্পন্সরড বিজ্ঞাপনের জন্য যোগাযোগ
+                </button>
+              )}
             </div>
             <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
               <AdSpaceBanner
@@ -1150,7 +1549,9 @@ export default function App() {
                 dimensionsHint="১৬:৭ ব্যানার স্লট"
                 ad={bannerAds['bottom-left']}
                 variant="card"
+                isAdmin={isAdmin}
                 onBookSlot={(slot) => setActiveAdSlot(slot)}
+                onContactAdmin={() => navigateToView('contact')}
               />
               <AdSpaceBanner
                 slotId="bottom-right"
@@ -1158,7 +1559,9 @@ export default function App() {
                 dimensionsHint="১৬:৭ ব্যানার স্লট"
                 ad={bannerAds['bottom-right']}
                 variant="card"
+                isAdmin={isAdmin}
                 onBookSlot={(slot) => setActiveAdSlot(slot)}
+                onContactAdmin={() => navigateToView('contact')}
               />
             </div>
           </section>
@@ -1259,13 +1662,6 @@ export default function App() {
             >
               লিংক শেয়ার ও GitHub সেটআপ
             </button>
-            <button
-              type="button"
-              onClick={handleResetDemoData}
-              className="font-medium underline-offset-2 hover:text-[#17211E] hover:underline dark:hover:text-[#EAF1ED]"
-            >
-              নমুনা বিজ্ঞাপন পুনরায় লোড করুন
-            </button>
           </div>
         </div>
       </footer>
@@ -1274,32 +1670,33 @@ export default function App() {
         open={isPostOpen}
         initialKind={postPreset ? postPreset.kind : role === 'seek' ? 'req' : 'offer'}
         initialCat={postPreset ? postPreset.cat : 'rent'}
-        ownerId={ownerId}
+        isSignedIn={Boolean(user)}
+        submitting={submittingPost}
+        onRequireSignIn={handleSignIn}
         onClose={() => {
           setIsPostOpen(false);
           setPostPreset(null);
         }}
-        onSubmit={(ad) => {
-          setPostPreset(null);
-          handlePostAd(ad);
-        }}
+        onSubmit={handlePostAdModalSubmit}
       />
 
-      <AdSpaceModal
-        open={activeAdSlot !== null}
-        initialSlot={activeAdSlot ?? 'top-banner'}
-        existingAd={activeAdSlot ? bannerAds[activeAdSlot] : null}
-        onClose={() => setActiveAdSlot(null)}
-        onSave={handleSaveBanner}
-      />
+      {isAdmin && (
+        <AdSpaceModal
+          open={activeAdSlot !== null}
+          initialSlot={activeAdSlot ?? 'top-banner'}
+          existingAd={activeAdSlot ? bannerAds[activeAdSlot] : null}
+          onClose={() => setActiveAdSlot(null)}
+          onSave={handleSaveBanner}
+        />
+      )}
 
       <ListingDetailModal
         listing={detailListing}
-        isMine={detailListing ? detailListing.owner === ownerId : false}
+        isMine={Boolean(detailListing && currentUid && detailListing.owner === currentUid)}
         isSaved={detailListing ? savedIds.includes(detailListing.id) : false}
-        ratingInfo={detailListing ? getRatingInfo(detailListing.id) : null}
+        ratingInfo={detailListing ? getRatingInfo(detailListing) : null}
         userRating={detailListing ? getUserRating(detailListing.id) : null}
-        reportCount={detailListing ? getReportCount(detailListing.id) : 0}
+        reportCount={detailListing ? getReportCount(detailListing) : 0}
         hasReported={detailListing ? hasReported(detailListing.id) : false}
         onClose={() => setDetailListingId(null)}
         onShare={openListingShare}

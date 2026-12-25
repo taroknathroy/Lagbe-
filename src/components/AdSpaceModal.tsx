@@ -1,6 +1,7 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { ImagePlus, X } from 'lucide-react';
 import type { BannerAd, BannerSlotId } from '../types';
+import { compressImageForFirestore } from '../utils/compressImage';
 
 interface AdSpaceModalProps {
   open: boolean;
@@ -15,33 +16,6 @@ const SLOT_OPTIONS: Array<{ id: BannerSlotId; label: string }> = [
   { id: 'bottom-left', label: 'ফিচার্ড স্পেস – বাম (নিচে)' },
   { id: 'bottom-right', label: 'ফিচার্ড স্পেস – ডান (নিচে)' },
 ];
-
-function compressBannerImage(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        const maxWidth = 1080;
-        const scale = img.width > maxWidth ? maxWidth / img.width : 1;
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.round(img.width * scale);
-        canvas.height = Math.round(img.height * scale);
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          resolve(String(reader.result));
-          return;
-        }
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        resolve(canvas.toDataURL('image/jpeg', 0.82));
-      };
-      img.onerror = () => reject(new Error('Image load failed'));
-      img.src = String(reader.result);
-    };
-    reader.onerror = () => reject(new Error('File read failed'));
-    reader.readAsDataURL(file);
-  });
-}
 
 export function AdSpaceModal({
   open,
@@ -96,11 +70,12 @@ export function AdSpaceModal({
     const file = e.target.files?.[0];
     if (!file) return;
     setUploading(true);
+    setError('');
     try {
-      const compressed = await compressBannerImage(file);
+      const compressed = await compressImageForFirestore(file, 760, 0.68);
       setImgData(compressed);
     } catch {
-      setError('ব্যানার ছবি প্রসেস করা যায়নি।');
+      setError('ব্যানার ছবিটির আকার বেশি বড় বা প্রসেস করা যায়নি।');
     } finally {
       setUploading(false);
     }
@@ -123,7 +98,7 @@ export function AdSpaceModal({
       subtitle: cleanSubtitle,
       ctaLabel: ctaLabel.trim() || 'যোগাযোগ করুন',
       contactOrUrl: cleanContact,
-      img: imgData || undefined,
+      ...(imgData ? { img: imgData } : {}),
       days: Number(days) || 15,
       created: Date.now(),
       active: true,

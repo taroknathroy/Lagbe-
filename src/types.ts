@@ -21,9 +21,14 @@ export interface Listing {
   phone: string;
   img?: string;
   owner: string;
+  ownerName?: string;
   created: number;
   expires: number;
   verified: boolean;
+  status?: 'active' | 'hidden';
+  ratingSum?: number;
+  ratingCount?: number;
+  reportCount?: number;
 }
 
 export interface RatingEntry {
@@ -49,4 +54,13 @@ export interface BannerAd {
   days: number;
   created: number;
   active: boolean;
+}
+
+export interface ContactMessageRecord {
+  id: string;
+  name: string;
+  contact: string;
+  subject: string;
+  message: string;
+  createdAt?: unknown;
 }

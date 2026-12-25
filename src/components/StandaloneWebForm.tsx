@@ -12,21 +12,23 @@ import {
   Share2,
 } from 'lucide-react';
 import type { AdKind, CategoryId, Listing } from '../types';
+import type { CreateListingInput } from '../services/firestoreService';
 import {
   BANGLADESH_GEO,
   CATEGORIES,
-  DAY_MS,
   formatPriceBn,
   getCategoryMeta,
   toBnDigits,
 } from '../data/bangladeshGeo';
 import { CategoryVisualFallback } from '../components/CategoryVisualFallback';
 import { downloadStandaloneWebFormHtml } from '../utils/exportStandaloneForm';
+import { compressImageForFirestore } from '../utils/compressImage';
 
 interface StandaloneWebFormProps {
   initialKind: AdKind;
-  ownerId: string;
-  onSubmitListing: (listing: Listing) => void;
+  isSignedIn: boolean;
+  onRequireSignIn: () => void;
+  onSubmitListing: (input: CreateListingInput) => Promise<Listing | null>;
   onViewFeed: () => void;
   onShareForm: () => void;
   onToast: (msg: string) => void;
@@ -34,36 +36,10 @@ interface StandaloneWebFormProps {
 
 const DIVISIONS = Object.keys(BANGLADESH_GEO);
 
-function compressImageFile(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        const maxWidth = 960;
-        const scale = img.width > maxWidth ? maxWidth / img.width : 1;
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.round(img.width * scale);
-        canvas.height = Math.round(img.height * scale);
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          resolve(String(reader.result));
-          return;
-        }
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        resolve(canvas.toDataURL('image/jpeg', 0.8));
-      };
-      img.onerror = () => reject(new Error('Image load failed'));
-      img.src = String(reader.result);
-    };
-    reader.onerror = () => reject(new Error('File read failed'));
-    reader.readAsDataURL(file);
-  });
-}
-
 export function StandaloneWebForm({
   initialKind,
-  ownerId,
+  isSignedIn,
+  onRequireSignIn,
   onSubmitListing,
   onViewFeed,
   onShareForm,
@@ -87,15 +63,18 @@ export function StandaloneWebForm({
   const districts = division ? BANGLADESH_GEO[division] ?? [] : [];
   const catMeta = getCategoryMeta(cat);
 
+  const [submitting, setSubmitting] = useState(false);
+
   const handleImageChange = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setUploading(true);
+    setError('');
     try {
-      const compressed = await compressImageFile(file);
+      const compressed = await compressImageForFirestore(file, 640, 0.68);
       setImgData(compressed);
     } catch {
-      setError('ছবি প্রসেস করা যায়নি। অন্য ছবি দিয়ে চেষ্টা করুন।');
+      setError('ছবিটির আকার বেশি বড় বা প্রসেস করা যায়নি। অপেক্ষাকৃত ছোট ছবি দিন।');
     } finally {
       setUploading(false);
     }
@@ -131,8 +110,12 @@ export function StandaloneWebForm({
     onToast('অতিরিক্ত এক কপি HTML ওয়েব ফর্ম ডাউনলোড হয়েছে');
   };
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (!isSignedIn) {
+      setError('বিজ্ঞাপন প্রকাশ করতে প্রথমে Google অ্যাকাউন্ট দিয়ে লগইন করুন।');
+      return;
+    }
     const cleanTitle = title.trim();
     const parsedPrice = parseInt(price, 10);
     const cleanPhone = phone.replace(/\D/g, '');
@@ -149,28 +132,28 @@ export function StandaloneWebForm({
       return;
     }
 
-    const now = Date.now();
-    const newAd: Listing = {
-      id: `ad-${now.toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
-      kind,
-      cat,
-      title: cleanTitle,
-      division,
-      district,
-      area: area.trim(),
-      price: parsedPrice,
-      desc: desc.trim(),
-      phone: cleanPhone,
-      img: imgData || undefined,
-      owner: ownerId,
-      created: now,
-      expires: now + 30 * DAY_MS,
-      verified: false,
-    };
-
-    onSubmitListing(newAd);
-    setLastSubmitted(newAd);
-    resetForm();
+    setError('');
+    setSubmitting(true);
+    try {
+      const created = await onSubmitListing({
+        kind,
+        cat,
+        title: cleanTitle,
+        division,
+        district,
+        area: area.trim(),
+        price: parsedPrice,
+        desc: desc.trim(),
+        phone: cleanPhone,
+        ...(imgData ? { img: imgData } : {}),
+      });
+      if (created) {
+        setLastSubmitted(created);
+        resetForm();
+      }
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const numericPrice = parseInt(price, 10);
@@ -240,6 +223,21 @@ export function StandaloneWebForm({
               className="min-h-[38px] shrink-0 rounded-xl bg-[#0F5C4D] px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#0B4A3E] whitespace-nowrap dark:bg-[#4FC3A1] dark:text-[#08241B]"
             >
               বোর্ডে দেখুন
+            </button>
+          </div>
+        )}
+
+        {!isSignedIn && (
+          <div className="mt-5 flex flex-col justify-between gap-3 rounded-xl border border-[#E5C97B] bg-[#FFFDF4] p-4 sm:flex-row sm:items-center dark:border-[#4D3D14] dark:bg-[#1C1910]">
+            <p className="text-xs font-medium text-[#6B5A32] dark:text-[#D5C392]">
+              নিরাপত্তার জন্য সরাসরি বোর্ডে বিজ্ঞাপন প্রকাশ করতে Google অ্যাকাউন্ট দিয়ে লগইন করুন।
+            </p>
+            <button
+              type="button"
+              onClick={onRequireSignIn}
+              className="min-h-[38px] shrink-0 rounded-xl bg-[#0F5C4D] px-4 py-1.5 text-xs font-bold text-white transition-colors hover:bg-[#0B4A3E] whitespace-nowrap dark:bg-[#4FC3A1] dark:text-[#08241B]"
+            >
+              Google দিয়ে লগইন
             </button>
           </div>
         )}
@@ -466,11 +464,11 @@ export function StandaloneWebForm({
             </button>
             <button
               type="submit"
-              disabled={uploading}
+              disabled={uploading || submitting || !isSignedIn}
               className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#0F5C4D] px-6 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#0B4A3E] disabled:opacity-50 whitespace-nowrap dark:bg-[#4FC3A1] dark:text-[#08241B] dark:hover:bg-[#64D0B0]"
             >
               <Send className="h-4 w-4" />
-              প্রকাশ করুন (৩০ দিন)
+              {submitting ? 'প্রকাশ হচ্ছে...' : 'প্রকাশ করুন (৩০ দিন)'}
             </button>
           </div>
         </form>

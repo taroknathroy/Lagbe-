@@ -1,0 +1,317 @@
+{
+  "entities": {
+    "Listing": {
+      "title": "Listing",
+      "description": "A public classified advertisement for house rent, van/pickup moving, tuition, shop/office, or other local services in Bangladesh.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Document identifier matching the Firestore document ID."
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["offer", "req"],
+          "description": "Whether the poster is offering a service/rental or requesting one."
+        },
+        "cat": {
+          "type": "string",
+          "enum": ["rent", "move", "tuition", "shop", "other"],
+          "description": "Listing category identifier."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140,
+          "description": "Short Bangla or English title of the ad."
+        },
+        "division": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Bangladesh division name."
+        },
+        "district": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Bangladesh district name."
+        },
+        "area": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Thana, sector, or neighborhood."
+        },
+        "price": {
+          "type": "number",
+          "description": "Asking rent, fare, or tuition fee in BDT."
+        },
+        "desc": {
+          "type": "string",
+          "maxLength": 1200,
+          "description": "Detailed description of the ad."
+        },
+        "phone": {
+          "type": "string",
+          "pattern": "^01[0-9]{9}$",
+          "minLength": 11,
+          "maxLength": 11,
+          "description": "11-digit Bangladesh mobile number intentionally published by the poster."
+        },
+        "img": {
+          "type": "string",
+          "maxLength": 350000,
+          "description": "Optional compressed JPEG data URL or relative asset path."
+        },
+        "owner": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Firebase Auth UID of the ad creator."
+        },
+        "ownerName": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Optional display name of the ad creator."
+        },
+        "created": {
+          "type": "number",
+          "description": "Client epoch milliseconds used for display sorting."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp enforced on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp enforced on update."
+        },
+        "expires": {
+          "type": "number",
+          "description": "Expiration timestamp in epoch milliseconds."
+        },
+        "verified": {
+          "type": "boolean",
+          "description": "Admin-controlled verification badge status."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "hidden"],
+          "description": "Moderation visibility status."
+        },
+        "ratingSum": {
+          "type": "number",
+          "description": "Aggregate sum of submitted star ratings."
+        },
+        "ratingCount": {
+          "type": "number",
+          "description": "Aggregate count of submitted star ratings."
+        },
+        "reportCount": {
+          "type": "number",
+          "description": "Aggregate count of submitted user reports."
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "cat",
+        "title",
+        "division",
+        "district",
+        "area",
+        "price",
+        "desc",
+        "phone",
+        "owner",
+        "created",
+        "createdAt",
+        "expires",
+        "verified",
+        "status",
+        "ratingSum",
+        "ratingCount",
+        "reportCount"
+      ]
+    },
+    "ListingRating": {
+      "title": "ListingRating",
+      "description": "One rating per authenticated user per listing.",
+      "type": "object",
+      "properties": {
+        "adId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "stars": {
+          "type": "number",
+          "description": "Integer rating between 1 and 5."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["adId", "userId", "stars", "createdAt"]
+    },
+    "ListingReport": {
+      "title": "ListingReport",
+      "description": "One spam/fraud report per authenticated user per listing.",
+      "type": "object",
+      "properties": {
+        "adId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["adId", "userId", "createdAt"]
+    },
+    "BannerAd": {
+      "title": "BannerAd",
+      "description": "Admin-managed promotional banner occupying one of three fixed site slots.",
+      "type": "object",
+      "properties": {
+        "slotId": {
+          "type": "string",
+          "enum": ["top-banner", "bottom-left", "bottom-right"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "subtitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "ctaLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "contactOrUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "img": {
+          "type": "string",
+          "maxLength": 350000
+        },
+        "days": {
+          "type": "number"
+        },
+        "created": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "active": {
+          "type": "boolean"
+        }
+      },
+      "required": ["slotId", "title", "subtitle", "ctaLabel", "contactOrUrl", "days", "created", "updatedAt", "active"]
+    },
+    "ContactMessage": {
+      "title": "ContactMessage",
+      "description": "Private inquiry submitted via the Contact Us page; readable only by admins.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "contact": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "name", "contact", "subject", "message", "createdAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted admin role marker document managed via Firebase Console.",
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        }
+      },
+      "required": ["enabled"]
+    }
+  },
+  "firestore": {
+    "/listings/{listingId}": {
+      "schema": { "$ref": "#/entities/Listing" },
+      "description": "Publicly browsable local classified listings with strict owner-only edits/deletes and admin moderation."
+    },
+    "/listings/{listingId}/ratings/{userId}": {
+      "schema": { "$ref": "#/entities/ListingRating" },
+      "description": "Private per-user rating record enforcing one rating per user per listing."
+    },
+    "/listings/{listingId}/reports/{userId}": {
+      "schema": { "$ref": "#/entities/ListingReport" },
+      "description": "Private per-user spam report record enforcing one report per user per listing."
+    },
+    "/banners/{slotId}": {
+      "schema": { "$ref": "#/entities/BannerAd" },
+      "description": "Admin-only promotional banner slots displayed on the main directory."
+    },
+    "/contactMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/ContactMessage" },
+      "description": "Write-only public contact form submissions readable exclusively by admins."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Optional trusted admin marker documents readable only by the matching signed-in user."
+    }
+  }
+}

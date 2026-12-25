@@ -1,7 +1,9 @@
 import {
   CheckCircle2,
+  Database,
   Eye,
   EyeOff,
+  Mail,
   Megaphone,
   Pencil,
   RotateCcw,
@@ -9,16 +11,21 @@ import {
   Trash2,
   XCircle,
 } from 'lucide-react';
-import type { BannerAd, BannerSlotId, Listing } from '../types';
+import type { BannerAd, BannerSlotId, ContactMessageRecord, Listing } from '../types';
 import { formatPriceBn, getCategoryMeta, toBnDigits } from '../data/bangladeshGeo';
 
 interface AdminPanelProps {
   listings: Listing[];
   bannerAds: Record<BannerSlotId, BannerAd | null>;
+  contactMessages: ContactMessageRecord[];
+  seeding?: boolean;
   getReportCount: (id: string) => number;
   onToggleVerify: (id: string) => void;
+  onToggleHide: (id: string, nextStatus: 'active' | 'hidden') => void;
   onClearReports: (id: string) => void;
   onDelete: (id: string) => void;
+  onDeleteMessage: (id: string) => void;
+  onSeedDemo: () => void;
   onEditBanner: (slotId: BannerSlotId) => void;
   onToggleBannerActive: (slotId: BannerSlotId) => void;
   onRemoveBanner: (slotId: BannerSlotId) => void;
@@ -33,10 +40,15 @@ const BANNER_SLOT_META: Array<{ id: BannerSlotId; label: string }> = [
 export function AdminPanel({
   listings,
   bannerAds,
+  contactMessages,
+  seeding = false,
   getReportCount,
   onToggleVerify,
+  onToggleHide,
   onClearReports,
   onDelete,
+  onDeleteMessage,
+  onSeedDemo,
   onEditBanner,
   onToggleBannerActive,
   onRemoveBanner,
@@ -160,14 +172,24 @@ export function AdminPanel({
         </div>
 
         {sorted.length === 0 ? (
-          <div className="py-8 text-center text-sm text-[#54635D] dark:text-[#98ABA4]">
-            মডারেশনের জন্য কোনো বিজ্ঞাপন নেই।
+          <div className="space-y-4 py-8 text-center text-sm text-[#54635D] dark:text-[#98ABA4]">
+            <p>মডারেশনের জন্য এখনো কোনো বিজ্ঞাপন নেই।</p>
+            <button
+              type="button"
+              disabled={seeding}
+              onClick={onSeedDemo}
+              className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-[#0F5C4D] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#0B4A3E] disabled:opacity-50 dark:bg-[#4FC3A1] dark:text-[#08241B]"
+            >
+              <Database className="h-4 w-4" />
+              {seeding ? 'নমুনা বিজ্ঞাপন যোগ হচ্ছে...' : 'নমুনা বিজ্ঞাপন যোগ করুন (১০টি)'}
+            </button>
           </div>
         ) : (
           <div className="divide-y divide-[#EFE8D0] dark:divide-[#2F2815]">
             {sorted.map((item) => {
               const reports = getReportCount(item.id);
               const cat = getCategoryMeta(item.cat);
+              const isHidden = item.status === 'hidden';
               return (
                 <div
                   key={item.id}
@@ -186,11 +208,17 @@ export function AdminPanel({
                           <span className="font-semibold text-[#0F5C4D] dark:text-[#5FD1AF]">ভেরিফাইড</span>
                         </>
                       )}
+                      {isHidden && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="font-semibold text-[#B83B2E] dark:text-[#FF8A7A]">লুকানো</span>
+                        </>
+                      )}
                       {reports > 0 && (
                         <>
                           <span aria-hidden="true">·</span>
                           <span className="font-semibold text-[#B83B2E] dark:text-[#FF8A7A]">
-                            {toBnDigits(reports)} রিপোর্ট {reports >= 3 ? '(লুকানো)' : ''}
+                            {toBnDigits(reports)} রিপোর্ট
                           </span>
                         </>
                       )}
@@ -219,6 +247,24 @@ export function AdminPanel({
                       )}
                     </button>
 
+                    <button
+                      type="button"
+                      onClick={() => onToggleHide(item.id, isHidden ? 'active' : 'hidden')}
+                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-[#D4DCD6] bg-white px-3 py-1.5 text-xs font-semibold text-[#4E5C56] transition-colors hover:bg-[#F1F5F2] whitespace-nowrap dark:border-[#2B3D36] dark:bg-[#16211D] dark:text-[#A4B5AE]"
+                    >
+                      {isHidden ? (
+                        <>
+                          <Eye className="h-3.5 w-3.5" />
+                          দেখান
+                        </>
+                      ) : (
+                        <>
+                          <EyeOff className="h-3.5 w-3.5" />
+                          লুকান
+                        </>
+                      )}
+                    </button>
+
                     {reports > 0 && (
                       <button
                         type="button"
@@ -242,6 +288,63 @@ export function AdminPanel({
                 </div>
               );
             })}
+          </div>
+        )}
+      </section>
+
+      {/* Contact Messages Inbox (Admin-Only PII Isolated) */}
+      <section
+        aria-label="যোগাযোগের বার্তা ইনবক্স"
+        className="rounded-2xl border border-[#DCE3DE] bg-white p-5 dark:border-[#25342E] dark:bg-[#16211D]"
+      >
+        <div className="flex flex-col justify-between gap-2 border-b border-[#E8ECE9] pb-4 dark:border-[#25342E] sm:flex-row sm:items-center">
+          <div className="flex items-center gap-2.5">
+            <Mail className="h-5 w-5 text-[#0F5C4D] dark:text-[#5FD1AF]" />
+            <div>
+              <h2 className="text-lg font-bold text-[#17211E] dark:text-[#EAF1ED]">
+                যোগাযোগের বার্তা ({toBnDigits(contactMessages.length)})
+              </h2>
+              <p className="text-xs text-[#54635D] dark:text-[#98ABA4]">
+                শুধুমাত্র অ্যাডমিন এই ইনবক্স দেখতে ও পরিচালনা করতে পারবেন।
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {contactMessages.length === 0 ? (
+          <div className="py-8 text-center text-sm text-[#54635D] dark:text-[#98ABA4]">
+            এখনো কোনো নতুন বার্তা আসেনি।
+          </div>
+        ) : (
+          <div className="divide-y divide-[#E8ECE9] dark:divide-[#25342E]">
+            {contactMessages.map((msg) => (
+              <div
+                key={msg.id}
+                className="flex flex-col justify-between gap-3 py-4 sm:flex-row sm:items-start"
+              >
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-x-2 text-xs text-[#54635D] dark:text-[#98ABA4]">
+                    <span className="font-semibold text-[#0F5C4D] dark:text-[#5FD1AF]">{msg.subject}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{msg.name}</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-medium text-[#17211E] dark:text-[#EAF1ED]">{msg.contact}</span>
+                  </div>
+                  <p className="whitespace-pre-line text-sm leading-relaxed text-[#43514B] dark:text-[#B4C3BC]">
+                    {msg.message}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => onDeleteMessage(msg.id)}
+                  className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-xl border border-[#E6C5C1] bg-white px-3 py-1.5 text-xs font-semibold text-[#B83B2E] transition-colors hover:bg-[#FCECEB] whitespace-nowrap dark:border-[#4D2A26] dark:bg-[#111A16] dark:text-[#FF8A7A]"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  মুছুন
+                </button>
+              </div>
+            ))}
           </div>
         )}
       </section>

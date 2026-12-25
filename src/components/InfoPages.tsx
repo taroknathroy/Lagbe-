@@ -12,6 +12,12 @@ import {
 interface InfoPageProps {
   onNavigateView: (view: 'feed' | 'form' | 'about' | 'privacy' | 'contact') => void;
   onToast?: (msg: string) => void;
+  onSendContactMessage?: (payload: {
+    name: string;
+    contact: string;
+    subject: string;
+    message: string;
+  }) => Promise<boolean>;
 }
 
 const CONTACT_EMAIL = 'taroknathroy7@gmail.com';
@@ -184,39 +190,42 @@ export function PrivacyPolicyPage({ onNavigateView }: InfoPageProps) {
   );
 }
 
-export function ContactPage({ onToast }: InfoPageProps) {
+export function ContactPage({ onToast, onSendContactMessage }: InfoPageProps) {
   const [name, setName] = useState('');
   const [contact, setContact] = useState('');
   const [subject, setSubject] = useState('সাধারণ জিজ্ঞাসা');
   const [message, setMessage] = useState('');
   const [submitted, setSubmitted] = useState(false);
+  const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !contact.trim() || !message.trim()) {
       setError('আপনার নাম, ইমেইল/ফোন এবং বার্তা সঠিকভাবে লিখুন।');
       return;
     }
     setError('');
-    setSubmitted(true);
+    setSubmitted(false);
+    setSending(true);
     try {
-      const existing = JSON.parse(localStorage.getItem('lagbe_contact_messages_v1') || '[]');
-      existing.unshift({
+      const payload = {
         name: name.trim(),
         contact: contact.trim(),
         subject,
         message: message.trim(),
-        created: Date.now(),
-      });
-      localStorage.setItem('lagbe_contact_messages_v1', JSON.stringify(existing.slice(0, 20)));
-    } catch {
-      // Ignore storage failures
+      };
+      const ok = onSendContactMessage ? await onSendContactMessage(payload) : true;
+      if (ok) {
+        setSubmitted(true);
+        setName('');
+        setContact('');
+        setMessage('');
+        onToast?.('আপনার বার্তাটি সফলভাবে পাঠানো হয়েছে');
+      }
+    } finally {
+      setSending(false);
     }
-    onToast?.('আপনার বার্তাটি গ্রহণ করা হয়েছে');
-    setName('');
-    setContact('');
-    setMessage('');
   };
 
   return (
@@ -334,10 +343,11 @@ export function ContactPage({ onToast }: InfoPageProps) {
 
             <button
               type="submit"
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#0F5C4D] px-6 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#0B4A3E] dark:bg-[#4FC3A1] dark:text-[#08241B]"
+              disabled={sending}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#0F5C4D] px-6 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#0B4A3E] disabled:opacity-50 dark:bg-[#4FC3A1] dark:text-[#08241B]"
             >
               <Send className="h-4 w-4" />
-              বার্তা পাঠান
+              {sending ? 'পাঠানো হচ্ছে...' : 'বার্তা পাঠান'}
             </button>
           </div>
         </form>
