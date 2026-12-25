@@ -147,6 +147,12 @@ export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
+  const [authError, setAuthError] = useState<{
+    code: string;
+    message: string;
+    hostname?: string;
+    showCopyUrl?: boolean;
+  } | null>(null);
 
   const [listings, setListings] = useState<Listing[]>([]);
   const [loadingListings, setLoadingListings] = useState(true);
@@ -291,6 +297,8 @@ export default function App() {
         const adminFlag = await checkIsAdmin(nextUser);
         if (!active) return;
         setIsAdmin(adminFlag);
+        setAuthError(null);
+        setAuthReady(true);
 
         if (adminFlag) {
           const [allRows, inbox] = await Promise.all([
@@ -368,21 +376,76 @@ export default function App() {
   }, [view, detailListingId]);
 
   const handleSignIn = async () => {
+    setAuthError(null);
     setAuthBusy(true);
     try {
       await signInWithPopup(auth, googleProvider);
+      setAuthError(null);
       showToast('সফলভাবে Google অ্যাকাউন্টে লগইন হয়েছে');
     } catch (error) {
-      const code = (error as { code?: string })?.code ?? '';
-      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-        showToast('লগইন বাতিল করা হয়েছে');
-      } else if (code === 'auth/unauthorized-domain') {
-        showToast('এই ডোমেইনটি Firebase Authorized Domains-এ যুক্ত করতে হবে');
+      const code = (error as { code?: string })?.code ?? 'unknown';
+      const hostname =
+        typeof window !== 'undefined' ? window.location.hostname : '';
+      console.error('Firebase Auth Sign-In Error:', code, error);
+
+      if (code === 'auth/unauthorized-domain') {
+        const msg = `এই ডোমেইনটি (${hostname}) Firebase Authorized Domains-এ যুক্ত নেই। Firebase Console → Authentication → Settings → Authorized domains-এ এটি যোগ করুন।`;
+        setAuthError({ code, message: msg, hostname });
+        showToast('ডোমেইনটি Authorized Domains-এ যুক্ত করুন');
+      } else if (code === 'auth/popup-blocked') {
+        const msg =
+          'ব্রাউজার লগইন পপআপ ব্লক করেছে। ব্রাউজার সেটিংস থেকে Pop-ups অনুমতি দিন অথবা নিচের বাটনে লিংক কপি করে সরাসরি Chrome-এর নতুন ট্যাবে খুলুন।';
+        setAuthError({ code, message: msg, showCopyUrl: true });
+        showToast('ব্রাউজার লগইন পপআপ ব্লক করেছে');
+      } else if (code === 'auth/operation-not-supported-in-this-environment') {
+        const msg =
+          'এই ইন-অ্যাপ ব্রাউজার বা প্রিভিউতে পপআপ লগইন সমর্থিত নয়। লিংক কপি করে সরাসরি Chrome-এর নতুন ট্যাবে খুলে লগইন করুন।';
+        setAuthError({ code, message: msg, showCopyUrl: true });
+        showToast('সরাসরি Chrome-এ খুলে লগইন করুন');
+      } else if (code === 'auth/operation-not-allowed') {
+        const msg =
+          'Firebase Console-এ Google Sign-in চালু (Enable) করা নেই। Authentication → Sign-in method থেকে Google চালু করুন।';
+        setAuthError({ code, message: msg });
+        showToast('Firebase-এ Google Sign-in চালু নেই');
+      } else if (code === 'auth/network-request-failed') {
+        const msg =
+          'ইন্টারনেট সংযোগ বা নেটওয়ার্ক সমস্যার কারণে Google লগইন করা যায়নি। আবার চেষ্টা করুন।';
+        setAuthError({ code, message: msg });
+        showToast('নেটওয়ার্ক সমস্যা হয়েছে');
+      } else if (code === 'auth/web-storage-unsupported') {
+        const msg =
+          'ব্রাউজারের কুকি বা স্টোরেজ বন্ধ থাকায় লগইন হচ্ছে না। কুকি চালু করে আবার চেষ্টা করুন।';
+        setAuthError({ code, message: msg });
+        showToast('ব্রাউজারে কুকি চালু করুন');
+      } else if (code === 'auth/popup-closed-by-user') {
+        const msg = 'লগইন পপআপটি সম্পূর্ণ হওয়ার আগেই বন্ধ হয়ে গেছে। আবার চেষ্টা করুন।';
+        setAuthError({ code, message: msg });
+        showToast('লগইন পপআপ বন্ধ হয়েছে');
+      } else if (code === 'auth/cancelled-popup-request') {
+        const msg = 'আগের লগইন অনুরোধ বাতিল হয়েছে। আবার বাটনে চাপ দিন।';
+        setAuthError({ code, message: msg });
+        showToast('লগইন বাতিল হয়েছে');
+      } else if (code === 'auth/internal-error') {
+        const msg =
+          'Google লগইনে অভ্যন্তরীণ ত্রুটি হয়েছে। লিংকটি কপি করে সরাসরি Chrome-এর নতুন ট্যাবে খুলে চেষ্টা করুন।';
+        setAuthError({ code, message: msg, showCopyUrl: true });
+        showToast('লগইন ত্রুটি হয়েছে');
       } else {
-        showToast('লগইন করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।');
+        const msg = `লগইন করা যায়নি (${code})। সরাসরি Chrome-এ খুলে অথবা আবার চেষ্টা করুন।`;
+        setAuthError({ code, message: msg, showCopyUrl: true });
+        showToast(`লগইন ব্যর্থ (${code})`);
       }
     } finally {
       setAuthBusy(false);
+    }
+  };
+
+  const copyAuthText = async (text: string, toastText: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast(toastText);
+    } catch {
+      showToast(text);
     }
   };
 
@@ -1097,6 +1160,52 @@ export default function App() {
                 )
               )}
             </div>
+
+            {authError && !user && (
+              <div
+                role="alert"
+                className="mt-3 rounded-xl border border-[#E6C5C1] bg-[#FCECEB] px-3.5 py-2.5 text-xs text-[#8D291E] dark:border-[#4D2A26] dark:bg-[#311B18] dark:text-[#FFB3A8]"
+              >
+                <p className="font-medium leading-relaxed">{authError.message}</p>
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  {authError.hostname && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        copyAuthText(
+                          authError.hostname || '',
+                          'ডোমেইনটি কপি হয়েছে'
+                        )
+                      }
+                      className="rounded-lg border border-[#D8A7A1] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#8D291E] hover:bg-[#FFF5F4] dark:border-[#6A3630] dark:bg-[#1A100F] dark:text-[#FFB3A8]"
+                    >
+                      ডোমেইন কপি করুন ({authError.hostname})
+                    </button>
+                  )}
+                  {authError.showCopyUrl && typeof window !== 'undefined' && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        copyAuthText(
+                          window.location.href,
+                          'সাইটের লিংক কপি হয়েছে — Chrome-এর নতুন ট্যাবে পেস্ট করুন'
+                        )
+                      }
+                      className="rounded-lg border border-[#D8A7A1] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#8D291E] hover:bg-[#FFF5F4] dark:border-[#6A3630] dark:bg-[#1A100F] dark:text-[#FFB3A8]"
+                    >
+                      লিংক কপি করুন (Chrome-এ খুলুন)
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setAuthError(null)}
+                    className="ml-auto text-[11px] underline underline-offset-2 opacity-80 hover:opacity-100"
+                  >
+                    বন্ধ করুন
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Right Column: 2x2 Visual Category Mosaic */}
@@ -1390,6 +1499,8 @@ export default function App() {
           <StandaloneWebForm
             initialKind={role === 'seek' ? 'req' : 'offer'}
             isSignedIn={Boolean(user)}
+            authBusy={authBusy}
+            authErrorMessage={authError?.message ?? null}
             onRequireSignIn={handleSignIn}
             onSubmitListing={handleCreateListing}
             onViewFeed={() => navigateToView('feed')}
@@ -1431,11 +1542,19 @@ export default function App() {
               type="button"
               onClick={handleSignIn}
               disabled={authBusy}
-              className="mt-5 inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#0F5C4D] px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#0B4A3E] dark:bg-[#4FC3A1] dark:text-[#08241B]"
+              className="mt-5 inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#0F5C4D] px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#0B4A3E] disabled:opacity-50 dark:bg-[#4FC3A1] dark:text-[#08241B]"
             >
               <LogIn className="h-4 w-4" />
-              Google দিয়ে লগইন
+              {authBusy ? 'লগইন হচ্ছে...' : 'Google দিয়ে লগইন'}
             </button>
+            {authError && (
+              <p
+                role="alert"
+                className="mx-auto mt-4 max-w-md rounded-xl border border-[#E6C5C1] bg-[#FCECEB] px-3.5 py-2.5 text-xs font-medium text-[#8D291E] dark:border-[#4D2A26] dark:bg-[#311B18] dark:text-[#FFB3A8]"
+              >
+                {authError.message}
+              </p>
+            )}
           </div>
         ) : loadingListings ? (
           <div className="flex flex-col items-center justify-center rounded-2xl border border-[#DCE3DE] bg-white/75 px-6 py-16 text-center dark:border-[#25342E] dark:bg-[#16211D]/65">
@@ -1671,6 +1790,8 @@ export default function App() {
         initialKind={postPreset ? postPreset.kind : role === 'seek' ? 'req' : 'offer'}
         initialCat={postPreset ? postPreset.cat : 'rent'}
         isSignedIn={Boolean(user)}
+        authBusy={authBusy}
+        authErrorMessage={authError?.message ?? null}
         submitting={submittingPost}
         onRequireSignIn={handleSignIn}
         onClose={() => {
@@ -1721,7 +1842,7 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-xl bg-[#17211E] px-5 py-2.5 text-sm font-medium text-white shadow-lg dark:bg-[#EAF1ED] dark:text-[#0F1613]"
+          className="fixed bottom-5 left-1/2 z-[70] max-w-[92vw] -translate-x-1/2 rounded-xl bg-[#17211E] px-5 py-2.5 text-center text-sm font-medium text-white shadow-lg dark:bg-[#EAF1ED] dark:text-[#0F1613]"
         >
           {toastMsg}
         </div>

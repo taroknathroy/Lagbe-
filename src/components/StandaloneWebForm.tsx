@@ -27,6 +27,8 @@ import { compressImageForFirestore } from '../utils/compressImage';
 interface StandaloneWebFormProps {
   initialKind: AdKind;
   isSignedIn: boolean;
+  authBusy?: boolean;
+  authErrorMessage?: string | null;
   onRequireSignIn: () => void;
   onSubmitListing: (input: CreateListingInput) => Promise<Listing | null>;
   onViewFeed: () => void;
@@ -39,6 +41,8 @@ const DIVISIONS = Object.keys(BANGLADESH_GEO);
 export function StandaloneWebForm({
   initialKind,
   isSignedIn,
+  authBusy = false,
+  authErrorMessage = null,
   onRequireSignIn,
   onSubmitListing,
   onViewFeed,
@@ -228,17 +232,28 @@ export function StandaloneWebForm({
         )}
 
         {!isSignedIn && (
-          <div className="mt-5 flex flex-col justify-between gap-3 rounded-xl border border-[#E5C97B] bg-[#FFFDF4] p-4 sm:flex-row sm:items-center dark:border-[#4D3D14] dark:bg-[#1C1910]">
-            <p className="text-xs font-medium text-[#6B5A32] dark:text-[#D5C392]">
-              নিরাপত্তার জন্য সরাসরি বোর্ডে বিজ্ঞাপন প্রকাশ করতে Google অ্যাকাউন্ট দিয়ে লগইন করুন।
-            </p>
-            <button
-              type="button"
-              onClick={onRequireSignIn}
-              className="min-h-[38px] shrink-0 rounded-xl bg-[#0F5C4D] px-4 py-1.5 text-xs font-bold text-white transition-colors hover:bg-[#0B4A3E] whitespace-nowrap dark:bg-[#4FC3A1] dark:text-[#08241B]"
-            >
-              Google দিয়ে লগইন
-            </button>
+          <div className="mt-5 space-y-2.5 rounded-xl border border-[#E5C97B] bg-[#FFFDF4] p-4 dark:border-[#4D3D14] dark:bg-[#1C1910]">
+            <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+              <p className="text-xs font-medium text-[#6B5A32] dark:text-[#D5C392]">
+                নিরাপত্তার জন্য সরাসরি বোর্ডে বিজ্ঞাপন প্রকাশ করতে Google অ্যাকাউন্ট দিয়ে লগইন করুন।
+              </p>
+              <button
+                type="button"
+                disabled={authBusy}
+                onClick={onRequireSignIn}
+                className="min-h-[38px] shrink-0 rounded-xl bg-[#0F5C4D] px-4 py-1.5 text-xs font-bold text-white transition-colors hover:bg-[#0B4A3E] disabled:opacity-50 whitespace-nowrap dark:bg-[#4FC3A1] dark:text-[#08241B]"
+              >
+                {authBusy ? 'লগইন হচ্ছে...' : 'Google দিয়ে লগইন'}
+              </button>
+            </div>
+            {authErrorMessage && (
+              <p
+                role="alert"
+                className="rounded-lg border border-[#E6C5C1] bg-[#FCECEB] px-3 py-2 text-xs font-medium text-[#8D291E] dark:border-[#4D2A26] dark:bg-[#311B18] dark:text-[#FFB3A8]"
+              >
+                {authErrorMessage}
+              </p>
+            )}
           </div>
         )}
 

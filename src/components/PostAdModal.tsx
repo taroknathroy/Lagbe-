@@ -10,6 +10,8 @@ interface PostAdModalProps {
   initialKind: AdKind;
   initialCat?: CategoryId;
   isSignedIn: boolean;
+  authBusy?: boolean;
+  authErrorMessage?: string | null;
   submitting?: boolean;
   onRequireSignIn: () => void;
   onClose: () => void;
@@ -23,6 +25,8 @@ export function PostAdModal({
   initialKind,
   initialCat = 'rent',
   isSignedIn,
+  authBusy = false,
+  authErrorMessage = null,
   submitting = false,
   onRequireSignIn,
   onClose,
@@ -148,17 +152,28 @@ export function PostAdModal({
         </div>
 
         {!isSignedIn && (
-          <div className="mt-4 flex flex-col justify-between gap-3 rounded-xl border border-[#E5C97B] bg-[#FFFDF4] p-3.5 sm:flex-row sm:items-center dark:border-[#4D3D14] dark:bg-[#1C1910]">
-            <p className="text-xs font-medium text-[#6B5A32] dark:text-[#D5C392]">
-              নিরাপত্তার জন্য বিজ্ঞাপন দিতে Google অ্যাকাউন্টে লগইন প্রয়োজন—যাতে অন্য কেউ আপনার বিজ্ঞাপন মুছতে না পারে।
-            </p>
-            <button
-              type="button"
-              onClick={onRequireSignIn}
-              className="min-h-[38px] shrink-0 rounded-xl bg-[#0F5C4D] px-4 py-1.5 text-xs font-bold text-white transition-colors hover:bg-[#0B4A3E] whitespace-nowrap dark:bg-[#4FC3A1] dark:text-[#08241B]"
-            >
-              Google দিয়ে লগইন
-            </button>
+          <div className="mt-4 space-y-2.5 rounded-xl border border-[#E5C97B] bg-[#FFFDF4] p-3.5 dark:border-[#4D3D14] dark:bg-[#1C1910]">
+            <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+              <p className="text-xs font-medium text-[#6B5A32] dark:text-[#D5C392]">
+                নিরাপত্তার জন্য বিজ্ঞাপন দিতে Google অ্যাকাউন্টে লগইন প্রয়োজন—যাতে অন্য কেউ আপনার বিজ্ঞাপন মুছতে না পারে।
+              </p>
+              <button
+                type="button"
+                disabled={authBusy}
+                onClick={onRequireSignIn}
+                className="min-h-[38px] shrink-0 rounded-xl bg-[#0F5C4D] px-4 py-1.5 text-xs font-bold text-white transition-colors hover:bg-[#0B4A3E] disabled:opacity-50 whitespace-nowrap dark:bg-[#4FC3A1] dark:text-[#08241B]"
+              >
+                {authBusy ? 'লগইন হচ্ছে...' : 'Google দিয়ে লগইন'}
+              </button>
+            </div>
+            {authErrorMessage && (
+              <p
+                role="alert"
+                className="rounded-lg border border-[#E6C5C1] bg-[#FCECEB] px-3 py-2 text-xs font-medium text-[#8D291E] dark:border-[#4D2A26] dark:bg-[#311B18] dark:text-[#FFB3A8]"
+              >
+                {authErrorMessage}
+              </p>
+            )}
           </div>
         )}
 
