@@ -1,6 +1,7 @@
 import {
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -224,6 +225,72 @@ export async function createListing(
   }
 }
 
+export interface UpdateListingInput {
+  kind: AdKind;
+  cat: CategoryId;
+  title: string;
+  division: string;
+  district: string;
+  area: string;
+  price: number;
+  desc: string;
+  phone: string;
+  img?: string;
+  durationDays?: number;
+}
+
+export async function updateListing(
+  id: string,
+  input: UpdateListingInput
+): Promise<Partial<Listing>> {
+  const cleanPhone = input.phone.replace(/\D/g, '');
+  const cleanImg = input.img && input.img.length <= MAX_IMAGE_DATA_LENGTH ? input.img : '';
+
+  const payload: Record<string, unknown> = {
+    kind: input.kind,
+    cat: input.cat,
+    title: clampStr(input.title, 140),
+    division: clampStr(input.division, 40),
+    district: clampStr(input.district, 40),
+    area: clampStr(input.area, 80),
+    price: Math.max(0, Math.min(100_000_000, Math.round(input.price))),
+    desc: clampStr(input.desc, 1200),
+    phone: cleanPhone,
+    updatedAt: serverTimestamp(),
+  };
+
+  if (cleanImg) {
+    payload.img = cleanImg;
+  } else {
+    payload.img = deleteField();
+  }
+
+  let nextExpires: number | undefined;
+  if (typeof input.durationDays === 'number' && Number.isFinite(input.durationDays)) {
+    nextExpires = Date.now() + clampDurationDays(input.durationDays) * DAY_MS;
+    payload.expires = nextExpires;
+  }
+
+  try {
+    await updateDoc(doc(db, 'listings', id), payload);
+    return {
+      kind: input.kind,
+      cat: input.cat,
+      title: String(payload.title),
+      division: String(payload.division),
+      district: String(payload.district),
+      area: String(payload.area),
+      price: Number(payload.price),
+      desc: String(payload.desc),
+      phone: cleanPhone,
+      img: cleanImg || undefined,
+      ...(nextExpires !== undefined ? { expires: nextExpires } : {}),
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `listings/${id}`);
+  }
+}
+
 export async function renewListing(
   id: string,
   durationDays = DEFAULT_AD_DURATION_DAYS
@@ -419,7 +486,7 @@ export async function seedDemoListingsAdmin(user: User): Promise<Listing[]> {
     const seeds = createSeedListings();
     const batch = writeBatch(db);
     const createdList: Listing[] = [];
-    const ownerName = clampStr(user.displayName || 'লাগবে অ্যাডমিন', 80);
+    const ownerName = clampStr(user.displayName || 'Lagbe 360° অ্যাডমিন', 80);
 
     seeds.forEach((seed) => {
       const id = seed.id.replace(/[^a-zA-Z0-9_-]/g, '');

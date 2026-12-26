@@ -1,11 +1,12 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { ImagePlus, X } from 'lucide-react';
-import type { AdKind, CategoryId } from '../types';
+import type { AdKind, CategoryId, Listing } from '../types';
 import type { CreateListingInput } from '../services/firestoreService';
 import {
   AD_DURATION_OPTIONS,
   BANGLADESH_GEO,
   CATEGORIES,
+  DAY_MS,
   DEFAULT_AD_DURATION_DAYS,
   MAX_AD_DURATION_DAYS,
   MIN_AD_DURATION_DAYS,
@@ -17,6 +18,7 @@ interface PostAdModalProps {
   open: boolean;
   initialKind: AdKind;
   initialCat?: CategoryId;
+  editingListing?: Listing | null;
   isSignedIn: boolean;
   authBusy?: boolean;
   authErrorMessage?: string | null;
@@ -33,6 +35,7 @@ export function PostAdModal({
   open,
   initialKind,
   initialCat = 'rent',
+  editingListing = null,
   isSignedIn,
   authBusy = false,
   authErrorMessage = null,
@@ -42,6 +45,7 @@ export function PostAdModal({
   onClose,
   onSubmit,
 }: PostAdModalProps) {
+  const isEditing = Boolean(editingListing);
   const [kind, setKind] = useState<AdKind>(initialKind);
   const [cat, setCat] = useState<CategoryId>(initialCat);
   const [title, setTitle] = useState('');
@@ -58,6 +62,7 @@ export function PostAdModal({
   const [uploading, setUploading] = useState(false);
 
   const parsedCustomDays = parseInt(customDays, 10);
+  const isKeepDuration = isEditing && durationChoice === 'keep';
   const isCustomDurationValid =
     durationChoice !== 'custom' ||
     (!Number.isNaN(parsedCustomDays) &&
@@ -69,14 +74,42 @@ export function PostAdModal({
         ? parsedCustomDays
         : DEFAULT_AD_DURATION_DAYS
       : parseInt(durationChoice, 10) || DEFAULT_AD_DURATION_DAYS;
+  const remainingDays = editingListing
+    ? Math.max(0, Math.ceil((editingListing.expires - Date.now()) / DAY_MS))
+    : 0;
 
   useEffect(() => {
-    if (open) {
+    if (!open) return;
+    if (editingListing) {
+      setKind(editingListing.kind);
+      setCat(editingListing.cat);
+      setTitle(editingListing.title);
+      setDivision(editingListing.division);
+      setDistrict(editingListing.district);
+      setArea(editingListing.area);
+      setPrice(String(editingListing.price));
+      setDesc(editingListing.desc);
+      setPhone(editingListing.phone);
+      setImgData(editingListing.img ?? '');
+      setDurationChoice('keep');
+      setCustomDays('45');
+      setError('');
+    } else {
       setKind(initialKind);
       setCat(initialCat);
+      setTitle('');
+      setDivision('');
+      setDistrict('');
+      setArea('');
+      setPrice('');
+      setDesc('');
+      setPhone('');
+      setImgData('');
+      setDurationChoice(String(DEFAULT_AD_DURATION_DAYS));
+      setCustomDays('45');
       setError('');
     }
-  }, [open, initialKind, initialCat]);
+  }, [open, editingListing, initialKind, initialCat]);
 
   useEffect(() => {
     if (!open) return;
@@ -137,7 +170,7 @@ export function PostAdModal({
       price: parsedPrice,
       desc: desc.trim(),
       phone: cleanPhone,
-      durationDays: effectiveDurationDays,
+      ...(isKeepDuration ? {} : { durationDays: effectiveDurationDays }),
       ...(imgData ? { img: imgData } : {}),
     });
 
@@ -169,10 +202,14 @@ export function PostAdModal({
         <div className="flex items-center justify-between gap-4 border-b border-[#E8ECE9] pb-4 dark:border-[#25342E]">
           <div>
             <h2 id="post-modal-title" className="text-xl font-bold text-[#17211E] dark:text-[#EAF1ED]">
-              নতুন বিজ্ঞাপন দিন
+              {isEditing ? 'বিজ্ঞাপন সম্পাদনা করুন' : 'নতুন বিজ্ঞাপন দিন'}
             </h2>
             <p className="mt-0.5 text-sm text-[#54635D] dark:text-[#98ABA4]">
-              বিজ্ঞাপনটি {toBnDigits(effectiveDurationDays)} দিনের জন্য প্রকাশিত থাকবে
+              {isKeepDuration
+                ? remainingDays > 0
+                  ? `বর্তমান মেয়াদ অপরিবর্তিত থাকবে (আরও ${toBnDigits(remainingDays)} দিন বাকি)`
+                  : 'মেয়াদ বাড়াতে নিচে থেকে নতুন সময়কাল বেছে নিন'
+                : `বিজ্ঞাপনটি ${toBnDigits(effectiveDurationDays)} দিনের জন্য প্রকাশিত থাকবে`}
             </p>
           </div>
           <button
@@ -380,6 +417,13 @@ export function PostAdModal({
                 onChange={(e) => setDurationChoice(e.target.value)}
                 className="min-h-[44px] w-full rounded-xl border border-[#D4DCD6] bg-white px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-[#F2B134] dark:border-[#2B3D36] dark:bg-[#111A16]"
               >
+                {isEditing && (
+                  <option value="keep">
+                    {remainingDays > 0
+                      ? `বর্তমান মেয়াদ রাখুন (${toBnDigits(remainingDays)} দিন বাকি)`
+                      : 'বর্তমান মেয়াদ অপরিবর্তিত রাখুন'}
+                  </option>
+                )}
                 {AD_DURATION_OPTIONS.map((opt) => (
                   <option key={opt.days} value={String(opt.days)}>
                     {opt.label}
@@ -483,7 +527,13 @@ export function PostAdModal({
               disabled={uploading || submitting || !isSignedIn}
               className="min-h-[44px] rounded-xl bg-[#0F5C4D] px-6 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#0B4A3E] disabled:opacity-50 whitespace-nowrap dark:bg-[#4FC3A1] dark:text-[#08241B] dark:hover:bg-[#64D0B0]"
             >
-              {submitting ? 'প্রকাশ হচ্ছে...' : `প্রকাশ করুন (${toBnDigits(effectiveDurationDays)} দিন)`}
+              {submitting
+                ? isEditing
+                  ? 'সংরক্ষণ হচ্ছে...'
+                  : 'প্রকাশ হচ্ছে...'
+                : isEditing
+                  ? 'পরিবর্তন সংরক্ষণ করুন'
+                  : `প্রকাশ করুন (${toBnDigits(effectiveDurationDays)} দিন)`}
             </button>
           </div>
         </form>

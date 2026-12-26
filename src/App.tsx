@@ -47,6 +47,7 @@ import {
   submitContactMessage,
   submitRatingAtomic,
   submitReportAtomic,
+  updateListing,
   type CreateListingInput,
 } from './services/firestoreService';
 import type {
@@ -77,6 +78,7 @@ import { AdSpaceBanner } from './components/AdSpaceBanner';
 import { AdSpaceModal } from './components/AdSpaceModal';
 import { ShareModal, type GitHubShareConfig } from './components/ShareModal';
 import { AboutUsPage, ContactPage, PrivacyPolicyPage } from './components/InfoPages';
+import { ConfirmDeleteModal } from './components/ConfirmDeleteModal';
 
 const STORAGE_KEYS = {
   saved: 'lagbe_saved_v1',
@@ -205,6 +207,9 @@ export default function App() {
 
   const [isPostOpen, setIsPostOpen] = useState(false);
   const [postPreset, setPostPreset] = useState<{ kind: AdKind; cat: CategoryId } | null>(null);
+  const [editingListing, setEditingListing] = useState<Listing | null>(null);
+  const [deleteTargetListing, setDeleteTargetListing] = useState<Listing | null>(null);
+  const [deletingListing, setDeletingListing] = useState(false);
   const [activeAdSlot, setActiveAdSlot] = useState<BannerSlotId | null>(null);
   const [bgError, setBgError] = useState(false);
   const [detailListingId, setDetailListingId] = useState<string | null>(() => {
@@ -635,7 +640,56 @@ export default function App() {
     }
   };
 
+  const handleEditListing = (listing: Listing) => {
+    if (!user || listing.owner !== user.uid) {
+      showToast('শুধুমাত্র বিজ্ঞাপনদাতা নিজের বিজ্ঞাপন সম্পাদনা করতে পারবেন');
+      return;
+    }
+    setDetailListingId(null);
+    setSubmitPostError(null);
+    setPostPreset(null);
+    setEditingListing(listing);
+    setIsPostOpen(true);
+  };
+
   const handlePostAdModalSubmit = async (input: CreateListingInput): Promise<boolean> => {
+    if (editingListing) {
+      if (!user) {
+        const msg = 'বিজ্ঞাপন সম্পাদনা করতে লগইন করুন';
+        setSubmitPostError(msg);
+        showToast(msg);
+        return false;
+      }
+      setSubmitPostError(null);
+      setSubmittingPost(true);
+      try {
+        const patch = await updateListing(editingListing.id, input);
+        setListings((prev) =>
+          prev.map((item) =>
+            item.id === editingListing.id
+              ? {
+                  ...item,
+                  ...patch,
+                  ...(patch.img ? { img: patch.img } : { img: undefined }),
+                }
+              : item
+          )
+        );
+        setIsPostOpen(false);
+        setEditingListing(null);
+        setSubmitPostError(null);
+        showToast('বিজ্ঞাপনটি সফলভাবে আপডেট করা হয়েছে');
+        return true;
+      } catch (error) {
+        const msg = extractReadableFirestoreError(error);
+        setSubmitPostError(msg);
+        showToast(msg);
+        return false;
+      } finally {
+        setSubmittingPost(false);
+      }
+    }
+
     const created = await handleCreateListing(input);
     if (!created) return false;
     setIsPostOpen(false);
@@ -706,18 +760,30 @@ export default function App() {
     }
   };
 
-  const handleDelete = async (adId: string) => {
+  const requestDeleteListing = (adId: string) => {
     if (!user) {
       showToast('মুছতে লগইন করুন');
       return;
     }
+    const target = listings.find((l) => l.id === adId) ?? null;
+    if (!target) return;
+    setDeleteTargetListing(target);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!user || !deleteTargetListing) return;
+    const adId = deleteTargetListing.id;
+    setDeletingListing(true);
     try {
       await deleteListing(adId);
       setListings((prev) => prev.filter((item) => item.id !== adId));
       if (detailListingId === adId) setDetailListingId(null);
+      setDeleteTargetListing(null);
       showToast('বিজ্ঞাপনটি মুছে ফেলা হয়েছে');
     } catch (error) {
       showToast(extractReadableFirestoreError(error));
+    } finally {
+      setDeletingListing(false);
     }
   };
 
@@ -878,7 +944,7 @@ export default function App() {
     const queryParams: Record<string, string> = {};
     if (view === 'form') queryParams.view = 'form';
     setSharePayload({
-      title: view === 'form' ? 'লাগবে – বিজ্ঞাপন ওয়েব ফর্ম' : 'লাগবে – ভাড়া, ভ্যান ও টিউশন বোর্ড',
+      title: view === 'form' ? 'Lagbe 360° – বিজ্ঞাপন ওয়েব ফর্ম' : 'Lagbe 360° – ভাড়া, ভ্যান ও টিউশন বোর্ড',
       description: 'বাসা ভাড়া, ভ্যান-পিকআপ ও টিউশনের নির্ভরযোগ্য স্থানীয় বিজ্ঞাপন বোর্ড',
       queryParams,
     });
@@ -947,7 +1013,7 @@ export default function App() {
       {/* Top Bar: Strict 3-zone contract */}
       <header className="sticky top-0 z-40 border-b border-[#DCE3DE]/80 bg-[#F6F7F3]/85 backdrop-blur-md dark:border-[#24322C]/80 dark:bg-[#0F1613]/85">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-8 px-4 sm:px-6 lg:px-8">
-          {/* Zone 1: Single-line brand wordmark */}
+          {/* Zone 1: Brand logo (Lagbe 360°) */}
           <a
             href="#top"
             onClick={(e) => {
@@ -955,9 +1021,14 @@ export default function App() {
               setView('feed');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
-            className="font-display text-2xl font-bold tracking-tight text-[#0F5C4D] whitespace-nowrap shrink-0 dark:text-[#5FD1AF]"
+            aria-label="Lagbe 360° হোম"
+            className="flex h-11 w-[124px] shrink-0 items-center justify-center overflow-hidden rounded-xl transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F2B134] dark:bg-white dark:px-1.5 dark:shadow-xs"
           >
-            লাগবে
+            <img
+              src={assetUrl('assets/aistudio/image_45d02811_462aad55.jpg')}
+              alt="Lagbe 360°"
+              className="h-[146px] w-[146px] max-w-none shrink-0 object-contain mix-blend-multiply dark:mix-blend-normal"
+            />
           </a>
 
           {/* Zone 2: Concise single-line nav links */}
@@ -1457,7 +1528,7 @@ export default function App() {
                 : view === 'form'
                   ? 'এই ফর্মটি পূরণ করে সরাসরি বিজ্ঞাপন জমা দিন বা আলাদা HTML কপি নিন'
                   : view === 'about'
-                    ? 'লাগবে প্ল্যাটফর্মের লক্ষ্য, সুবিধা এবং কার্যপদ্ধতি'
+                    ? 'Lagbe 360° প্ল্যাটফর্মের লক্ষ্য, সুবিধা এবং কার্যপদ্ধতি'
                     : view === 'privacy'
                       ? 'ব্যবহারকারীর তথ্য সুরক্ষা ও বিজ্ঞাপন সংক্রান্ত নীতিমালা'
                       : view === 'contact'
@@ -1517,7 +1588,7 @@ export default function App() {
             onViewFeed={() => navigateToView('feed')}
             onShareForm={() =>
               setSharePayload({
-                title: 'লাগবে – বিজ্ঞাপন জমা দেওয়ার ওয়েব ফর্ম',
+                title: 'Lagbe 360° – বিজ্ঞাপন জমা দেওয়ার ওয়েব ফর্ম',
                 description: 'সরাসরি অনলাইনে নতুন বিজ্ঞাপন জমা দিন',
                 queryParams: { view: 'form' },
               })
@@ -1534,7 +1605,7 @@ export default function App() {
             onToggleVerify={handleToggleVerify}
             onToggleHide={handleToggleHide}
             onClearReports={handleClearReports}
-            onDelete={handleDelete}
+            onDelete={requestDeleteListing}
             onDeleteMessage={handleDeleteContactMessage}
             onSeedDemo={handleSeedDemo}
             onEditBanner={(slot) => setActiveAdSlot(slot)}
@@ -1634,8 +1705,9 @@ export default function App() {
                 onToggleSave={handleToggleSave}
                 onRate={handleRate}
                 onReport={handleReport}
+                onEdit={handleEditListing}
                 onRenew={handleRenew}
-                onDelete={handleDelete}
+                onDelete={requestDeleteListing}
                 onToast={showToast}
               />
             ))}
@@ -1756,9 +1828,13 @@ export default function App() {
 
       <footer className="relative z-10 border-t border-[#DCE3DE] bg-white/80 py-6 backdrop-blur-xs dark:border-[#24322C] dark:bg-[#121B17]/85">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 px-4 text-xs text-[#54635D] sm:flex-row sm:px-6 lg:px-8 dark:text-[#8FA39B]">
-          <div className="flex items-center gap-2">
-            <span className="font-display text-base font-bold text-[#0F5C4D] dark:text-[#5FD1AF]">
-              লাগবে
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-8 w-[88px] shrink-0 items-center justify-center overflow-hidden rounded-lg dark:bg-white dark:px-1">
+              <img
+                src={assetUrl('assets/aistudio/image_45d02811_462aad55.jpg')}
+                alt="Lagbe 360°"
+                className="h-[104px] w-[104px] max-w-none shrink-0 object-contain mix-blend-multiply dark:mix-blend-normal"
+              />
             </span>
             <span aria-hidden="true">·</span>
             <span>বাসা ভাড়া, ভ্যান-পিকআপ ও টিউশন বোর্ড</span>
@@ -1800,6 +1876,7 @@ export default function App() {
         open={isPostOpen}
         initialKind={postPreset ? postPreset.kind : role === 'seek' ? 'req' : 'offer'}
         initialCat={postPreset ? postPreset.cat : 'rent'}
+        editingListing={editingListing}
         isSignedIn={Boolean(user)}
         authBusy={authBusy}
         authErrorMessage={authError?.message ?? null}
@@ -1809,6 +1886,7 @@ export default function App() {
         onClose={() => {
           setIsPostOpen(false);
           setPostPreset(null);
+          setEditingListing(null);
           setSubmitPostError(null);
         }}
         onSubmit={handlePostAdModalSubmit}
@@ -1837,7 +1915,19 @@ export default function App() {
         onToggleSave={handleToggleSave}
         onRate={handleRate}
         onReport={handleReport}
+        onEdit={handleEditListing}
+        onDelete={requestDeleteListing}
         onToast={showToast}
+      />
+
+      <ConfirmDeleteModal
+        open={deleteTargetListing !== null}
+        title={deleteTargetListing?.title ?? ''}
+        deleting={deletingListing}
+        onCancel={() => {
+          if (!deletingListing) setDeleteTargetListing(null);
+        }}
+        onConfirm={handleConfirmDelete}
       />
 
       <ShareModal

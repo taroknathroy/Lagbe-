@@ -9,7 +9,7 @@ export function downloadStandaloneWebFormHtml(): void {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>লাগবে – বিজ্ঞাপন জমা দেওয়ার ওয়েব ফর্ম</title>
+  <title>Lagbe 360° – বিজ্ঞাপন জমা দেওয়ার ওয়েব ফর্ম</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Tiro+Bangla&display=swap" rel="stylesheet" />
@@ -186,7 +186,7 @@ export function downloadStandaloneWebFormHtml(): void {
 <body>
   <div class="container">
     <div class="header">
-      <h1 class="brand">লাগবে — বিজ্ঞাপন ফর্ম</h1>
+      <h1 class="brand">Lagbe 360° — বিজ্ঞাপন ফর্ম</h1>
       <p class="subtitle">বাসা ভাড়া, ভ্যান-পিকআপ, টিউশন ও দোকান-অফিসের তথ্য জমা দিন</p>
     </div>
 

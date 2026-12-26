@@ -169,8 +169,11 @@ service cloud.firestore {
         (
           // Tier 1: Admin full moderation actions (verify, status, renew, clear reports)
           (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['verified', 'status', 'reportCount', 'expires', 'updatedAt'])) ||
-          // Tier 1: Owner renewal action
-          (isOwner(existing().owner) && incoming().diff(existing()).affectedKeys().hasOnly(['expires', 'updatedAt'])) ||
+          // Tier 1: Owner edit and renewal action (cannot alter verified, status, ratings, reports, owner, id, or created timestamps)
+          (isOwner(existing().owner) && incoming().diff(existing()).affectedKeys().hasOnly([
+            'kind', 'cat', 'title', 'division', 'district', 'area',
+            'price', 'desc', 'phone', 'img', 'expires', 'updatedAt'
+          ])) ||
           // Tier 2: Non-owner atomic rating submission (one per user verified via existsAfter)
           (
             !isOwner(existing().owner) &&

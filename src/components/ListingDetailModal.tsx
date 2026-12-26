@@ -7,9 +7,11 @@ import {
   Copy,
   Flag,
   MapPin,
+  Pencil,
   Phone,
   Share2,
   Star,
+  Trash2,
   X,
 } from 'lucide-react';
 import type { Listing } from '../types';
@@ -29,6 +31,8 @@ interface ListingDetailModalProps {
   onToggleSave: (id: string) => void;
   onRate: (id: string, stars: number) => void;
   onReport: (id: string) => void;
+  onEdit: (listing: Listing) => void;
+  onDelete: (id: string) => void;
   onToast: (msg: string) => void;
 }
 
@@ -45,6 +49,8 @@ export function ListingDetailModal({
   onToggleSave,
   onRate,
   onReport,
+  onEdit,
+  onDelete,
   onToast,
 }: ListingDetailModalProps) {
   const [imgError, setImgError] = useState(false);
@@ -218,7 +224,26 @@ export function ListingDetailModal({
             </div>
           </div>
 
-          {!isMine && (
+          {isMine ? (
+            <div className="mt-5 flex flex-wrap items-center justify-end gap-2.5 border-t border-[#E8ECE9] pt-4 dark:border-[#25342E]">
+              <button
+                type="button"
+                onClick={() => onEdit(listing)}
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#0F5C4D]/35 bg-[#E5F2ED] px-4 py-2 text-sm font-semibold text-[#0F5C4D] transition-colors hover:bg-[#D4EAE1] whitespace-nowrap dark:border-[#4FC3A1]/40 dark:bg-[#19332A] dark:text-[#5FD1AF] dark:hover:bg-[#204237]"
+              >
+                <Pencil className="h-4 w-4" />
+                বিজ্ঞাপন এডিট করুন
+              </button>
+              <button
+                type="button"
+                onClick={() => onDelete(listing.id)}
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#E6C5C1] px-4 py-2 text-sm font-semibold text-[#B83B2E] transition-colors hover:bg-[#FCECEB] whitespace-nowrap dark:border-[#4D2A26] dark:text-[#FF8A7A] dark:hover:bg-[#311B18]"
+              >
+                <Trash2 className="h-4 w-4" />
+                মুছুন
+              </button>
+            </div>
+          ) : (
             <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-[#E8ECE9] pt-4 dark:border-[#25342E]">
               <div className="flex items-center gap-2">
                 <span className="text-sm font-medium text-[#43514B] dark:text-[#A4B5AE]">

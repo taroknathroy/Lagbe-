@@ -6,6 +6,7 @@ import {
   Copy,
   Flag,
   MapPin,
+  Pencil,
   Phone,
   RefreshCw,
   Share2,
@@ -38,6 +39,7 @@ interface ListingCardProps {
   onToggleSave: (id: string) => void;
   onRate: (id: string, stars: number) => void;
   onReport: (id: string) => void;
+  onEdit: (listing: Listing) => void;
   onRenew: (id: string, durationDays: number) => void;
   onDelete: (id: string) => void;
   onToast: (msg: string) => void;
@@ -58,6 +60,7 @@ export function ListingCard({
   onToggleSave,
   onRate,
   onReport,
+  onEdit,
   onRenew,
   onDelete,
   onToast,
@@ -252,30 +255,40 @@ export function ListingCard({
             </button>
 
             {isMine || isAdmin ? (
-              <div className="flex w-full items-center gap-2 pt-1">
+              <div className="flex w-full flex-wrap items-center gap-2 pt-1">
                 {isMine && (
-                  <div className="flex flex-1 items-center gap-1.5">
-                    <select
-                      aria-label="নবায়নের মেয়াদ"
-                      value={String(renewDays)}
-                      onChange={(e) => setRenewDays(Number(e.target.value))}
-                      className="min-h-[38px] rounded-xl border border-[#D4DCD6] bg-[#F8FAF8] px-2 py-1 text-xs font-semibold text-[#17211E] focus-visible:outline-2 focus-visible:outline-[#F2B134] dark:border-[#2B3D36] dark:bg-[#121C18] dark:text-[#EAF1ED]"
-                    >
-                      {AD_DURATION_OPTIONS.map((opt) => (
-                        <option key={opt.days} value={String(opt.days)}>
-                          {opt.label}
-                        </option>
-                      ))}
-                    </select>
+                  <>
                     <button
                       type="button"
-                      onClick={() => onRenew(listing.id, renewDays)}
-                      className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#D4DCD6] px-2.5 py-1.5 text-xs font-semibold text-[#0F5C4D] transition-colors hover:bg-[#E5F2ED] whitespace-nowrap dark:border-[#2B3D36] dark:text-[#5FD1AF] dark:hover:bg-[#19332A]"
+                      onClick={() => onEdit(listing)}
+                      className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-[#0F5C4D]/35 bg-[#E5F2ED] px-3 py-1.5 text-xs font-semibold text-[#0F5C4D] transition-colors hover:bg-[#D4EAE1] whitespace-nowrap dark:border-[#4FC3A1]/40 dark:bg-[#19332A] dark:text-[#5FD1AF] dark:hover:bg-[#204237]"
                     >
-                      <RefreshCw className="h-3.5 w-3.5" />
-                      নবায়ন
+                      <Pencil className="h-3.5 w-3.5" />
+                      এডিট
                     </button>
-                  </div>
+                    <div className="flex flex-1 items-center gap-1.5">
+                      <select
+                        aria-label="নবায়নের মেয়াদ"
+                        value={String(renewDays)}
+                        onChange={(e) => setRenewDays(Number(e.target.value))}
+                        className="min-h-[38px] rounded-xl border border-[#D4DCD6] bg-[#F8FAF8] px-2 py-1 text-xs font-semibold text-[#17211E] focus-visible:outline-2 focus-visible:outline-[#F2B134] dark:border-[#2B3D36] dark:bg-[#121C18] dark:text-[#EAF1ED]"
+                      >
+                        {AD_DURATION_OPTIONS.map((opt) => (
+                          <option key={opt.days} value={String(opt.days)}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => onRenew(listing.id, renewDays)}
+                        className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1 rounded-xl border border-[#D4DCD6] px-2.5 py-1.5 text-xs font-semibold text-[#0F5C4D] transition-colors hover:bg-[#E5F2ED] whitespace-nowrap dark:border-[#2B3D36] dark:text-[#5FD1AF] dark:hover:bg-[#19332A]"
+                      >
+                        <RefreshCw className="h-3.5 w-3.5" />
+                        নবায়ন
+                      </button>
+                    </div>
+                  </>
                 )}
                 <button
                   type="button"
